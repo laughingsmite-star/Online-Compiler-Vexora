@@ -1,16 +1,23 @@
 import { Hono } from 'hono';
 import { cors } from 'hono/cors';
 import {
+  validateAiRequest,
   validateExecutionRequest,
+  type AiProviderId,
+  type AiRequest,
+  type AiResponse,
   type ExecutionRequest,
   type ExecutionResult,
   type SandboxHealthStatus,
 } from '@vexora/shared';
+import { invokeAiProvider } from './aiProvider.js';
 
 export interface Env {
   ALLOWED_ORIGIN?: string;
   SANDBOX_URL?: string;
   SANDBOX_HMAC_SECRET?: string;
+  GEMINI_API_KEY?: string;
+  OPENROUTER_API_KEY?: string;
 }
 
 const RATE_WINDOW_MS = 60_000;
@@ -53,7 +60,7 @@ export function createApiApp() {
     const mw = cors({
       origin,
       allowMethods: ['GET', 'POST', 'OPTIONS'],
-      allowHeaders: ['Content-Type', 'Authorization'],
+      allowHeaders: ['Content-Type', 'Authorization', 'x-ai-api-key'],
     });
     return mw(c, next);
   });
@@ -173,6 +180,68 @@ export function createApiApp() {
       };
       return c.json(unavailable, 503);
     }
+  });
+
+  app.get('/api/ai/status', (c) => {
+    const serverProviders: AiProviderId[] = [];
+    if (c.env?.GEMINI_API_KEY) serverProviders.push('gemini');
+    if (c.env?.OPENROUTER_API_KEY) serverProviders.push('openrouter');
+    return c.json({
+      serverConfigured: serverProviders.length > 0,
+      serverProviders,
+      supportsByok: true,
+    });
+  });
+
+  app.post('/api/ai', async (c) => {
+    const clientIp = c.req.header('cf-connecting-ip') ?? c.req.header('x-forwarded-for') ?? 'local';
+    if (!checkRateLimit(clientIp)) {
+      return c.json({ error: 'Rate limit exceeded. Please wait before asking again.' }, 429);
+    }
+
+    let body: unknown;
+    try {
+      body = await c.req.json();
+    } catch {
+      return c.json({ error: 'Invalid JSON request body.' }, 400);
+    }
+
+    const validation = validateAiRequest(body);
+    if (!validation.valid) {
+      return c.json({ error: 'Invalid AI request', details: validation.errors }, 400);
+    }
+
+    const aiReq = body as AiRequest;
+    const provider: AiProviderId = aiReq.provider ?? 'gemini';
+    const byokKey = c.req.header('x-ai-api-key')?.trim();
+
+    let resolvedKey = byokKey;
+    if (!resolvedKey) {
+      if (provider === 'gemini' && c.env?.GEMINI_API_KEY) resolvedKey = c.env.GEMINI_API_KEY;
+      else if (provider === 'openrouter' && c.env?.OPENROUTER_API_KEY) {
+        resolvedKey = c.env.OPENROUTER_API_KEY;
+      }
+    }
+
+    if (!resolvedKey) {
+      const unconfigured: AiResponse = {
+        available: false,
+        provider,
+        text: '',
+        unavailableReason:
+          'No AI provider key configured on server or supplied via BYOK. Add your own free API key to use the assistant.',
+        durationMs: 0,
+      };
+      return c.json(unconfigured, 503);
+    }
+
+    const result = await invokeAiProvider({
+      request: aiReq,
+      provider,
+      apiKey: resolvedKey,
+    });
+
+    return c.json(result, result.available ? 200 : 502);
   });
 
   return app;

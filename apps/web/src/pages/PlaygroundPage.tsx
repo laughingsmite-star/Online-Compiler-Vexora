@@ -23,7 +23,6 @@ import {
   Play,
   Plus,
   Search,
-  Sparkles,
   Terminal,
   Trash2,
   Upload,
@@ -55,6 +54,7 @@ import {
   RecursionTreeView,
   VariableInspectorView,
 } from '@/components/visualizer/VisualizerPanels';
+import { AiAssistantPanel } from '@/components/ide/AiAssistantPanel';
 import {
   closeTab,
   createDefaultWorkspace,
@@ -108,6 +108,7 @@ export function PlaygroundPage() {
   const [minimap, setMinimap] = useState(true);
   const [editorTheme, setEditorTheme] = useState<'auto' | 'vs-dark' | 'vs'>('auto');
   const [monacoReady, setMonacoReady] = useState(false);
+  const [selectedEditorText, setSelectedEditorText] = useState('');
   const editorRef = useRef<Monaco.editor.IStandaloneCodeEditor | null>(null);
 
   // Explorer state
@@ -206,6 +207,15 @@ export function PlaygroundPage() {
   const handleEditorMount: OnMount = (editor) => {
     editorRef.current = editor;
     setMonacoReady(true);
+    editor.onDidChangeCursorSelection(() => {
+      const sel = editor.getSelection();
+      const model = editor.getModel();
+      if (sel && model && !sel.isEmpty()) {
+        setSelectedEditorText(model.getValueInRange(sel));
+      } else {
+        setSelectedEditorText('');
+      }
+    });
   };
 
   function toggleFolder(path: string) {
@@ -1311,18 +1321,14 @@ export function PlaygroundPage() {
                   </div>
                 )}
                 {rightTab === 'ai' && (
-                  <div className="space-y-2">
-                    <Badge tone="amber">AI Assistant (Phase 4)</Badge>
-                    <p className="text-[var(--vx-text-muted)] leading-relaxed m-0">
-                      No AI provider is configured yet. In Phase 4, you will be able to attach a
-                      Gemini free-tier server proxy or supply your own API key to explain code and
-                      execution traces.
-                    </p>
-                    <div className="flex items-center gap-1.5 text-[var(--vx-text-subtle)] pt-1">
-                      <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
-                      <span>Never simulates fake AI replies when unconfigured.</span>
-                    </div>
-                  </div>
+                  <AiAssistantPanel
+                    language={activeLangDef.id}
+                    fileName={activeFile?.path ?? 'untitled'}
+                    code={activeFile?.content ?? ''}
+                    selectedCode={selectedEditorText}
+                    errorOutput={execResult?.compileOutput || execResult?.stderr}
+                    trace={trace}
+                  />
                 )}
               </div>
             </aside>

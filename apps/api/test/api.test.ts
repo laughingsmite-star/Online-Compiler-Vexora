@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createApiApp } from '../src/index.js';
+import { invokeAiProvider } from '../src/aiProvider.js';
 
 describe('Cloudflare Worker API Gateway', () => {
   it('reports sandbox unconfigured cleanly on /api/health', async () => {
@@ -47,5 +48,67 @@ describe('Cloudflare Worker API Gateway', () => {
       {}
     );
     expect(res.status).toBe(400);
+  });
+
+  it('reports unconfigured AI honestly when no server key or BYOK header is present', async () => {
+    const app = createApiApp();
+    const statusRes = await app.request('/api/ai/status', {}, {});
+    expect(statusRes.status).toBe(200);
+    const statusJson = (await statusRes.json()) as { serverConfigured: boolean; supportsByok: boolean };
+    expect(statusJson.serverConfigured).toBe(false);
+    expect(statusJson.supportsByok).toBe(true);
+
+    const res = await app.request(
+      '/api/ai',
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'explain_program',
+          language: 'python',
+          fileName: 'main.py',
+          code: 'print(1)',
+        }),
+      },
+      {}
+    );
+    expect(res.status).toBe(503);
+    const json = (await res.json()) as { available: boolean };
+    expect(json.available).toBe(false);
+  });
+
+  it('calls Gemini v1 interactions adapter cleanly with store=false and x-goog-api-key', async () => {
+    let capturedUrl = '';
+    let capturedHeaders: Record<string, string> = {};
+    let capturedBody: Record<string, unknown> = {};
+
+    const mockFetch: typeof fetch = async (url, init) => {
+      capturedUrl = String(url);
+      capturedHeaders = (init?.headers ?? {}) as Record<string, string>;
+      capturedBody = JSON.parse(String(init?.body ?? '{}')) as Record<string, unknown>;
+      return new Response(JSON.stringify({ output_text: 'Binary search halves the array.' }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    };
+
+    const out = await invokeAiProvider({
+      request: {
+        action: 'explain_program',
+        language: 'python',
+        fileName: 'main.py',
+        code: 'print(1)',
+      },
+      provider: 'gemini',
+      apiKey: 'test-key-123',
+      fetchImpl: mockFetch,
+    });
+
+    expect(out.available).toBe(true);
+    expect(out.text).toContain('Binary search');
+    expect(capturedUrl).toBe('https://generativelanguage.googleapis.com/v1/interactions');
+    expect(capturedHeaders['x-goog-api-key']).toBe('test-key-123');
+    expect(capturedBody.model).toBe('gemini-4-hydrogen');
+    expect(capturedBody.store).toBe(false);
   });
 });

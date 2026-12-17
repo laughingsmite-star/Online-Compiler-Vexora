@@ -1,9 +1,10 @@
 import React from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { Bell, FolderGit2, History, LayoutDashboard, Lock, Settings, Swords, User, Users } from 'lucide-react';
-import { Badge, Panel } from '@/components/ui/Primitives';
+import { Badge, Button, Panel } from '@/components/ui/Primitives';
 import { PageMeta } from '@/components/seo/PageMeta';
 import { useTheme, type ThemeMode } from '@/context/ThemeContext';
+import { clearByokConfig, loadByokConfig, maskApiKey } from '@/lib/ai/byokStore';
 
 function AuthGateCard({
   title,
@@ -149,6 +150,7 @@ export function NotificationsPage() {
 
 export function SettingsPage() {
   const { mode, setMode, reducedMotion, setReducedMotion } = useTheme();
+  const [byok, setByok] = React.useState(() => loadByokConfig());
 
   return (
     <div className="max-w-3xl mx-auto px-4 sm:px-6 py-12 space-y-6">
@@ -194,6 +196,29 @@ export function SettingsPage() {
             onChange={(e) => setReducedMotion(e.target.checked)}
             className="w-4 h-4"
           />
+        </div>
+
+        <div className="flex items-center justify-between gap-4 pt-3 border-t border-[var(--vx-border)]">
+          <div>
+            <div className="text-sm font-medium text-[var(--vx-text)]">AI Assistant Key (BYOK)</div>
+            <p className="text-xs text-[var(--vx-text-muted)] m-0">
+              {byok
+                ? `Configured ${byok.provider} key (${maskApiKey(byok.apiKey)}) stored in ${byok.storageMode}Storage.`
+                : 'No personal AI API key saved in this browser. Configure one in the IDE AI tab.'}
+            </p>
+          </div>
+          {byok && (
+            <Button
+              size="sm"
+              variant="danger"
+              onClick={() => {
+                clearByokConfig();
+                setByok(null);
+              }}
+            >
+              Clear Saved Key
+            </Button>
+          )}
         </div>
       </Panel>
     </div>
