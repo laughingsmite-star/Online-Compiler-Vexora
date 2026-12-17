@@ -1,0 +1,243 @@
+import React from 'react';
+import { Link, useParams } from 'react-router-dom';
+import { BookOpen, Compass, Flame, Globe, Search, Shield, Trophy, Users } from 'lucide-react';
+import { Badge, Panel } from '@/components/ui/Primitives';
+import { PageMeta } from '@/components/seo/PageMeta';
+
+const ALGORITHM_CATALOG = [
+  { name: 'Bubble Sort', category: 'Sorting', complexity: 'O(n²)', space: 'O(1)' },
+  { name: 'Selection Sort', category: 'Sorting', complexity: 'O(n²)', space: 'O(1)' },
+  { name: 'Insertion Sort', category: 'Sorting', complexity: 'O(n²)', space: 'O(1)' },
+  { name: 'Merge Sort', category: 'Sorting', complexity: 'O(n log n)', space: 'O(n)' },
+  { name: 'Quick Sort', category: 'Sorting', complexity: 'O(n log n) avg', space: 'O(log n)' },
+  { name: 'Heap Sort', category: 'Sorting', complexity: 'O(n log n)', space: 'O(1)' },
+  { name: 'Linear Search', category: 'Searching', complexity: 'O(n)', space: 'O(1)' },
+  { name: 'Binary Search', category: 'Searching', complexity: 'O(log n)', space: 'O(1)' },
+  { name: 'Breadth-First Search (BFS)', category: 'Graphs', complexity: 'O(V + E)', space: 'O(V)' },
+  { name: 'Depth-First Search (DFS)', category: 'Graphs', complexity: 'O(V + E)', space: 'O(V)' },
+  { name: 'Dynamic Programming', category: 'Paradigms', complexity: 'Problem-dependent', space: 'O(states)' },
+  { name: 'Backtracking', category: 'Paradigms', complexity: 'Exponential', space: 'O(depth)' },
+];
+
+export function AlgorithmsPage() {
+  return (
+    <div className="max-w-[1440px] mx-auto px-4 sm:px-6 py-10 space-y-6">
+      <PageMeta
+        title="Algorithm Library — VEXORA"
+        description="Explore sorting, searching, graph traversal, dynamic programming, and backtracking algorithms."
+      />
+      <div>
+        <Badge tone="violet">Algorithm Catalog</Badge>
+        <h1 className="text-3xl font-bold mt-2 mb-1" style={{ fontFamily: 'var(--vx-font-display)' }}>
+          Algorithm Library
+        </h1>
+        <p className="text-sm text-[var(--vx-text-muted)] m-0">
+          Theoretical complexities and interactive visualizer modules.
+        </p>
+      </div>
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+        {ALGORITHM_CATALOG.map((alg) => (
+          <Panel key={alg.name} className="p-4 flex flex-col justify-between gap-3">
+            <div>
+              <div className="flex items-center justify-between gap-2">
+                <h2 className="text-base font-semibold m-0">{alg.name}</h2>
+                <Badge tone="cyan">{alg.category}</Badge>
+              </div>
+              <p className="text-xs text-[var(--vx-text-muted)] mt-2 mb-0 font-mono">
+                Time: {alg.complexity} • Space: {alg.space}
+              </p>
+            </div>
+            <Link
+              to="/visualizer"
+              className="text-xs font-medium text-[var(--vx-cyan)] hover:underline no-underline"
+            >
+              Inspect in Visualizer →
+            </Link>
+          </Panel>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+const LEARNING_PATHS = [
+  { title: 'Python Fundamentals', level: 'Beginner', focus: 'Syntax, loops, functions, lists & tracing' },
+  { title: 'Data Structures & Memory', level: 'Intermediate', focus: 'Arrays, linked lists, stacks, queues, trees' },
+  { title: 'Algorithms & Complexity', level: 'Intermediate', focus: 'Sorting, searching, graphs, DP & Big-O' },
+  { title: 'C & C++ Memory Foundations', level: 'Intermediate', focus: 'Pointers, stack vs heap, references' },
+  { title: 'TypeScript & Modern JS', level: 'Beginner', focus: 'Types, async execution, recursion' },
+  { title: 'Competitive Programming Bootcamp', level: 'Advanced', focus: 'Problem patterns, greedy, number theory' },
+];
+
+export function LearnPage() {
+  return (
+    <div className="max-w-[1440px] mx-auto px-4 sm:px-6 py-10 space-y-6">
+      <PageMeta
+        title="Learning Paths — VEXORA"
+        description="Structured programming, data structure, and algorithm learning paths connected to the execution visualizer."
+      />
+      <div>
+        <Badge tone="green">Structured Curriculum</Badge>
+        <h1 className="text-3xl font-bold mt-2 mb-1" style={{ fontFamily: 'var(--vx-font-display)' }}>
+          Learning Environment
+        </h1>
+        <p className="text-sm text-[var(--vx-text-muted)] m-0">
+          Interactive lessons wired to the IDE and Visualizer (full progress sync activates in Phase 5 &amp; 8).
+        </p>
+      </div>
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+        {LEARNING_PATHS.map((path) => (
+          <Panel key={path.title} className="p-5 space-y-3">
+            <div className="flex items-center justify-between">
+              <BookOpen className="w-4 h-4 text-[var(--vx-cyan)]" aria-hidden="true" />
+              <Badge tone="neutral">{path.level}</Badge>
+            </div>
+            <h2 className="text-base font-semibold m-0">{path.title}</h2>
+            <p className="text-xs text-[var(--vx-text-muted)] m-0">{path.focus}</p>
+            <Link
+              to="/playground"
+              className="inline-block text-xs font-medium text-[var(--vx-violet)] hover:underline no-underline"
+            >
+              Open Starter Playground →
+            </Link>
+          </Panel>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+export function ProblemsPage() {
+  return (
+    <EmptyBackendState
+      badge="Phase 6 — Competitive Platform"
+      title="Programming Problem Library"
+      description="Problem statements, difficulty filters, and server-side judging against hidden test cases connect when the Supabase database and sandbox judge are provisioned in Phase 6."
+      icon={Search}
+      actionLabel="Practice in Playground"
+      actionTo="/playground"
+    />
+  );
+}
+
+export function ContestsPage() {
+  return (
+    <EmptyBackendState
+      badge="Phase 6 & 8 — Competitions"
+      title="Contests & Campaigns"
+      description="Daily challenges, weekly friend leagues, and seasonal campaigns require an active Supabase backend. No fabricated contests are displayed."
+      icon={Flame}
+      actionLabel="Explore Algorithms"
+      actionTo="/algorithms"
+    />
+  );
+}
+
+export function LeaderboardsPage() {
+  return (
+    <EmptyBackendState
+      badge="Phase 6 — Validated Rankings"
+      title="Competitive Leaderboards"
+      description="Global, friends, weekly, monthly, and seasonal rankings are populated strictly from server-validated match and contest verdicts."
+      icon={Trophy}
+      actionLabel="Open IDE"
+      actionTo="/playground"
+    />
+  );
+}
+
+export function CommunityPage() {
+  return (
+    <EmptyBackendState
+      badge="Phase 8 — Public Community"
+      title="Developer Community"
+      description="Featured community visualizations, discussions, and challenges appear here once Supabase community tables are connected."
+      icon={Users}
+      actionLabel="Explore Docs"
+      actionTo="/docs"
+    />
+  );
+}
+
+export function ExplorePage() {
+  return (
+    <EmptyBackendState
+      badge="Phase 8 — Opt-In Public Shares"
+      title="Explore Shared Projects"
+      description="Only projects explicitly marked public by their owners appear here. Private user projects are never listed automatically."
+      icon={Compass}
+      actionLabel="Build in Playground"
+      actionTo="/playground"
+    />
+  );
+}
+
+export function PublicProfilePage() {
+  const { username } = useParams();
+  return (
+    <EmptyBackendState
+      badge="Public Developer Profile"
+      title={`Profile: @${username ?? 'unknown'}`}
+      description="Public developer profiles, contribution heatmaps, badges, and competitive ratings resolve from Supabase in Phase 5."
+      icon={Globe}
+      actionLabel="Back to Home"
+      actionTo="/"
+    />
+  );
+}
+
+export function SharedProjectPage() {
+  const { projectId } = useParams();
+  return (
+    <EmptyBackendState
+      badge="Opt-In Project Share"
+      title={`Shared Project: ${projectId ?? 'unknown'}`}
+      description="Public shared projects and revocable visualization links resolve via the Cloudflare Worker /shares API in Phase 8."
+      icon={Shield}
+      actionLabel="Open Playground"
+      actionTo="/playground"
+    />
+  );
+}
+
+function EmptyBackendState({
+  badge,
+  title,
+  description,
+  icon: Icon,
+  actionLabel,
+  actionTo,
+}: {
+  badge: string;
+  title: string;
+  description: string;
+  icon: React.ComponentType<{ className?: string }>;
+  actionLabel: string;
+  actionTo: string;
+}) {
+  return (
+    <div className="max-w-3xl mx-auto px-4 sm:px-6 py-16">
+      <PageMeta title={`${title} — VEXORA`} description={description} />
+      <Panel className="p-8 text-center space-y-4">
+        <div className="w-11 h-11 rounded-full bg-[var(--vx-surface-2)] border border-[var(--vx-border)] flex items-center justify-center mx-auto text-[var(--vx-cyan)]">
+          <Icon className="w-5 h-5" aria-hidden="true" />
+        </div>
+        <Badge tone="amber">{badge}</Badge>
+        <h1 className="text-2xl font-bold m-0" style={{ fontFamily: 'var(--vx-font-display)' }}>
+          {title}
+        </h1>
+        <p className="text-sm text-[var(--vx-text-muted)] max-w-xl mx-auto m-0 leading-relaxed">
+          {description}
+        </p>
+        <div className="pt-2">
+          <Link
+            to={actionTo}
+            className="inline-flex items-center px-4 py-2 rounded-[var(--vx-radius-md)] bg-[var(--vx-violet)] text-white text-sm font-medium no-underline hover:brightness-110"
+          >
+            {actionLabel}
+          </Link>
+        </div>
+      </Panel>
+    </div>
+  );
+}

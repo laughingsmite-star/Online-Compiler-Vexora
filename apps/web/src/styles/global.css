@@ -1,0 +1,127 @@
+@import "tailwindcss";
+@import "./tokens.css";
+
+@layer base {
+  html,
+  body {
+    margin: 0;
+    padding: 0;
+    min-height: 100%;
+    background-color: var(--vx-bg);
+    color: var(--vx-text);
+    font-family: var(--vx-font-sans);
+    accent-color: var(--vx-violet);
+    scrollbar-color: var(--vx-scrollbar-thumb) var(--vx-scrollbar-track);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  pre,
+  code,
+  kbd,
+  samp {
+    font-family: var(--vx-font-mono);
+  }
+
+  :where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+    outline: 2px solid var(--vx-focus-ring);
+    outline-offset: 2px;
+  }
+}
+
+.skip-link {
+  position: fixed;
+  top: -100px;
+  left: 1rem;
+  z-index: 100;
+  padding: 0.625rem 1rem;
+  border-radius: var(--vx-radius-md);
+  background: var(--vx-violet);
+  color: #ffffff;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.skip-link:focus {
+  top: 1rem;
+}
+
+.visually-hidden:where(:not(:focus-within, :active)) {
+  position: absolute !important;
+  clip-path: inset(50%) !important;
+  overflow: hidden !important;
+  width: 1px !important;
+  height: 1px !important;
+  margin: -1px !important;
+  padding: 0 !important;
+  border: 0 !important;
+  white-space: nowrap !important;
+}
+
+/* Native <dialog> containment rules per Modern Web Guidance */
+dialog:modal {
+  overscroll-behavior: contain;
+  background-color: var(--vx-surface-1);
+  color: var(--vx-text);
+  border: 1px solid var(--vx-border-strong);
+  border-radius: var(--vx-radius-lg);
+  box-shadow: var(--vx-shadow-panel);
+  padding: 0;
+  max-width: min(92vw, 32rem);
+  width: 100%;
+  margin: auto;
+}
+
+dialog::backdrop {
+  background: rgba(5, 7, 12, 0.72);
+  backdrop-filter: blur(4px);
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+
+.vx-grid-bg {
+  background-image:
+    radial-gradient(circle at 18% 12%, rgba(139, 92, 246, 0.16), transparent 40%),
+    radial-gradient(circle at 82% 18%, rgba(34, 211, 238, 0.12), transparent 36%),
+    linear-gradient(to right, rgba(148, 163, 184, 0.06) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(148, 163, 184, 0.06) 1px, transparent 1px);
+  background-size: auto, auto, 48px 48px, 48px 48px;
+}
+
+:root[data-theme='light'] .vx-grid-bg {
+  background-image:
+    radial-gradient(circle at 18% 12%, rgba(109, 40, 217, 0.08), transparent 40%),
+    radial-gradient(circle at 82% 18%, rgba(8, 145, 178, 0.07), transparent 36%),
+    linear-gradient(to right, rgba(15, 23, 42, 0.045) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(15, 23, 42, 0.045) 1px, transparent 1px);
+}
+
+.vx-pulse-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 9999px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .vx-pulse-dot {
+    animation: vx-pulse 2.2s ease-in-out infinite;
+  }
+}
+
+@keyframes vx-pulse {
+  0%, 100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.45;
+    transform: scale(0.85);
+  }
+}
+
+@media (forced-colors: active) {
+  .vx-panel,
+  dialog:modal {
+    border: 1px solid CanvasText;
+  }
+}

@@ -1,0 +1,103 @@
+:root {
+  color-scheme: dark light;
+
+  --vx-font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --vx-font-display: 'Space Grotesk', 'Inter', sans-serif;
+  --vx-font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  /* Dark palette (default charcoal developer surface) */
+  --vx-bg-dark: #090b10;
+  --vx-surface-1-dark: #0f131c;
+  --vx-surface-2-dark: #151b28;
+  --vx-surface-3-dark: #1d2536;
+  --vx-border-dark: #273146;
+  --vx-border-strong-dark: #3a4766;
+  --vx-text-dark: #f1f5f9;
+  --vx-text-muted-dark: #9ba8be;
+  --vx-text-subtle-dark: #75849e;
+
+  /* Light palette (crisp daylight studio) */
+  --vx-bg-light: #f7f8fb;
+  --vx-surface-1-light: #ffffff;
+  --vx-surface-2-light: #eff2f8;
+  --vx-surface-3-light: #e4e9f3;
+  --vx-border-light: #cfd8e8;
+  --vx-border-strong-light: #9eb0cc;
+  --vx-text-light: #0f172a;
+  --vx-text-muted-light: #475569;
+  --vx-text-subtle-light: #64748b;
+
+  /* Accents (Violet, Cyan, Blue, Semantic) */
+  --vx-violet-light: #6d28d9;
+  --vx-violet-dark: #8b5cf6;
+  --vx-cyan-light: #0891b2;
+  --vx-cyan-dark: #22d3ee;
+  --vx-blue-light: #2563eb;
+  --vx-blue-dark: #60a5fa;
+  --vx-green-light: #15803d;
+  --vx-green-dark: #34d399;
+  --vx-amber-light: #b45309;
+  --vx-amber-dark: #fbbf24;
+  --vx-red-light: #b91c1c;
+  --vx-red-dark: #f87171;
+
+  /* Active resolved tokens (default dark, overridden by [data-theme="light"]) */
+  --vx-bg: var(--vx-bg-dark);
+  --vx-surface-1: var(--vx-surface-1-dark);
+  --vx-surface-2: var(--vx-surface-2-dark);
+  --vx-surface-3: var(--vx-surface-3-dark);
+  --vx-border: var(--vx-border-dark);
+  --vx-border-strong: var(--vx-border-strong-dark);
+  --vx-text: var(--vx-text-dark);
+  --vx-text-muted: var(--vx-text-muted-dark);
+  --vx-text-subtle: var(--vx-text-subtle-dark);
+
+  --vx-violet: var(--vx-violet-dark);
+  --vx-cyan: var(--vx-cyan-dark);
+  --vx-blue: var(--vx-blue-dark);
+  --vx-green: var(--vx-green-dark);
+  --vx-amber: var(--vx-amber-dark);
+  --vx-red: var(--vx-red-dark);
+
+  --vx-accent-contrast: #07090f;
+  --vx-focus-ring: var(--vx-cyan);
+  --vx-scrollbar-track: #0f131c;
+  --vx-scrollbar-thumb: #3a4766;
+
+  --vx-radius-sm: 6px;
+  --vx-radius-md: 10px;
+  --vx-radius-lg: 14px;
+  --vx-radius-xl: 20px;
+
+  --vx-shadow-panel: 0 12px 32px -12px rgba(0, 0, 0, 0.55);
+}
+
+:root[data-theme='light'] {
+  color-scheme: light;
+  --vx-bg: var(--vx-bg-light);
+  --vx-surface-1: var(--vx-surface-1-light);
+  --vx-surface-2: var(--vx-surface-2-light);
+  --vx-surface-3: var(--vx-surface-3-light);
+  --vx-border: var(--vx-border-light);
+  --vx-border-strong: var(--vx-border-strong-light);
+  --vx-text: var(--vx-text-light);
+  --vx-text-muted: var(--vx-text-muted-light);
+  --vx-text-subtle: var(--vx-text-subtle-light);
+
+  --vx-violet: var(--vx-violet-light);
+  --vx-cyan: var(--vx-cyan-light);
+  --vx-blue: var(--vx-blue-light);
+  --vx-green: var(--vx-green-light);
+  --vx-amber: var(--vx-amber-light);
+  --vx-red: var(--vx-red-light);
+
+  --vx-accent-contrast: #ffffff;
+  --vx-focus-ring: var(--vx-violet-light);
+  --vx-scrollbar-track: #e4e9f3;
+  --vx-scrollbar-thumb: #64748b;
+  --vx-shadow-panel: 0 10px 30px -12px rgba(15, 23, 42, 0.14);
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+}

@@ -1,0 +1,29 @@
+{
+  "name": "vexora",
+  "version": "0.1.0",
+  "private": true,
+  "description": "VEXORA — Code. Visualize. Compete.",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "overrides": {
+    "rollup": "npm:@rollup/wasm-node@^4.71.1"
+  },
+  "scripts": {
+    "postinstall": "node scripts/ensure-rollup-wasm.mjs",
+    "dev": "npm run dev --workspace=apps/web",
+    "build": "npm run build --workspace=packages/shared && npm run build --workspace=apps/web",
+    "typecheck": "npm run typecheck --workspace=packages/shared && npm run typecheck --workspace=apps/web",
+    "lint": "npm run lint --workspace=apps/web",
+    "test": "npm run test --workspace=packages/shared && npm run test --workspace=apps/web",
+    "test:e2e": "npm run test:e2e --workspace=apps/web"
+  },
+  "engines": {
+    "node": ">=20.0.0",
+    "npm": ">=10.0.0"
+  },
+  "devDependencies": {
+    "@rollup/wasm-node": "^4.71.1"
+  }
+}

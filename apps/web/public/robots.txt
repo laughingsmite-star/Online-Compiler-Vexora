@@ -1,0 +1,10 @@
+User-agent: *
+Allow: /
+Disallow: /dashboard
+Disallow: /profile
+Disallow: /projects
+Disallow: /friends
+Disallow: /rooms
+Disallow: /matches
+Disallow: /settings
+Disallow: /notifications
