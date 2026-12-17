@@ -11,7 +11,9 @@ import {
   User,
 } from 'lucide-react';
 import {
+  buildContentDraftTemplate,
   calculateLevelFromXp,
+  type ContentDraftInput,
   type ContributionCategory,
   type ContributionRecord,
   type StreakState,
@@ -84,6 +86,9 @@ export function DashboardPage() {
   const [records, setRecords] = useState<ContributionRecord[]>(() => loadGuestContributions());
   const [streak, setStreak] = useState<StreakState>(() => loadGuestStreak());
   const [migrationStatus, setMigrationStatus] = useState<string | null>(null);
+  const [draftKind, setDraftKind] = useState<ContentDraftInput['kind']>('coding_tip');
+  const [draftTopic, setDraftTopic] = useState('Execution Trace Step-Back Debugging');
+  const [generatedDraft, setGeneratedDraft] = useState('');
 
   useEffect(() => {
     const supabase = getSupabaseClient();
@@ -224,6 +229,60 @@ export function DashboardPage() {
           </Link>
         </Panel>
       </div>
+
+      {/* Owner-Approved Content Assistant (Draft Only) */}
+      <Panel className="p-5 space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <Badge tone="amber">Draft Only — Owner Approval Required</Badge>
+            <h2 className="text-base font-semibold m-0 mt-1">Organic Content Assistant</h2>
+            <p className="text-xs text-[var(--vx-text-muted)] m-0">
+              Generate educational coding tips, algorithm spotlights, or campaign drafts locally. Nothing is ever published externally without explicit owner review.
+            </p>
+          </div>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <select
+            aria-label="Draft category"
+            value={draftKind}
+            onChange={(e) => setDraftKind(e.target.value as ContentDraftInput['kind'])}
+            className="px-3 py-1.5 text-xs rounded-[var(--vx-radius-sm)] bg-[var(--vx-surface-2)] border border-[var(--vx-border-strong)] text-[var(--vx-text)]"
+          >
+            <option value="coding_tip">Coding Tip</option>
+            <option value="algorithm_spotlight">Algorithm Spotlight</option>
+            <option value="campaign_announcement">Campaign Announcement</option>
+            <option value="release_notes">Release Notes</option>
+          </select>
+          <input
+            type="text"
+            aria-label="Draft topic"
+            value={draftTopic}
+            onChange={(e) => setDraftTopic(e.target.value)}
+            placeholder="Topic..."
+            className="flex-1 min-w-48 px-3 py-1.5 text-xs rounded-[var(--vx-radius-sm)] bg-[var(--vx-surface-2)] border border-[var(--vx-border-strong)] text-[var(--vx-text)]"
+          />
+          <Button
+            size="sm"
+            variant="secondary"
+            onClick={() =>
+              setGeneratedDraft(
+                buildContentDraftTemplate({
+                  kind: draftKind,
+                  topic: draftTopic,
+                  targetRoute: draftKind === 'algorithm_spotlight' ? '/visualizer' : '/learn',
+                })
+              )
+            }
+          >
+            Generate Markdown Draft
+          </Button>
+        </div>
+        {generatedDraft && (
+          <pre className="p-3 rounded bg-[var(--vx-bg)] border border-[var(--vx-border)] text-xs font-mono whitespace-pre-wrap m-0 text-[var(--vx-text)]">
+            {generatedDraft}
+          </pre>
+        )}
+      </Panel>
     </div>
   );
 }
@@ -355,6 +414,7 @@ interface CloudProjectRow {
   default_language: string;
   is_public: boolean;
   updated_at: string;
+  activeShareSlug?: string | null;
 }
 
 export function ProjectsPage() {
@@ -367,14 +427,68 @@ export function ProjectsPage() {
     const supabase = getSupabaseClient();
     if (!supabase || !user) return;
     setLoading(true);
-    const { data } = await supabase
-      .from('projects')
-      .select('id, title, default_language, is_public, updated_at')
-      .eq('owner_id', user.id)
-      .order('updated_at', { ascending: false });
-    setProjects((data as CloudProjectRow[] | null) ?? []);
+    const [{ data: projRows }, { data: shareRows }] = await Promise.all([
+      supabase
+        .from('projects')
+        .select('id, title, default_language, is_public, updated_at')
+        .eq('owner_id', user.id)
+        .order('updated_at', { ascending: false }),
+      supabase
+        .from('shared_projects')
+        .select('project_id, slug')
+        .eq('owner_id', user.id)
+        .eq('is_revoked', false),
+    ]);
+    const slugMap = new Map<string, string>();
+    for (const s of shareRows ?? []) {
+      slugMap.set(String(s.project_id), String(s.slug));
+    }
+    setProjects(
+      ((projRows as CloudProjectRow[] | null) ?? []).map((p) => ({
+        ...p,
+        activeShareSlug: slugMap.get(p.id) ?? null,
+      }))
+    );
     setLoading(false);
   }, [user]);
+
+  const handleEnableShare = async (proj: CloudProjectRow) => {
+    const supabase = getSupabaseClient();
+    if (!supabase || !user) return;
+    const randomBytes = new Uint8Array(4);
+    window.crypto.getRandomValues(randomBytes);
+    const suffix = Array.from(randomBytes, (b) => b.toString(16).padStart(2, '0')).join('');
+    const slug = `${proj.title.toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 24)}-${suffix}`;
+    const { error } = await supabase.from('shared_projects').insert({
+      project_id: proj.id,
+      owner_id: user.id,
+      slug,
+      title: proj.title,
+      summary: `Shared ${proj.default_language} project`,
+      is_revoked: false,
+    });
+    if (error) {
+      setStatusMsg(`Failed to enable sharing: ${error.message}`);
+      return;
+    }
+    await supabase.from('projects').update({ is_public: true }).eq('id', proj.id).eq('owner_id', user.id);
+    setStatusMsg(`Public link enabled: /p/${slug}`);
+    await loadProjects();
+  };
+
+  const handleRevokeShare = async (proj: CloudProjectRow) => {
+    const supabase = getSupabaseClient();
+    if (!supabase || !user) return;
+    await supabase
+      .from('shared_projects')
+      .update({ is_revoked: true, revoked_at: new Date().toISOString() })
+      .eq('project_id', proj.id)
+      .eq('owner_id', user.id)
+      .eq('is_revoked', false);
+    await supabase.from('projects').update({ is_public: false }).eq('id', proj.id).eq('owner_id', user.id);
+    setStatusMsg(`Revoked public sharing for "${proj.title}". Project is private again.`);
+    await loadProjects();
+  };
 
   useEffect(() => {
     void loadProjects();
@@ -428,16 +542,32 @@ export function ProjectsPage() {
       ) : (
         <div className="space-y-3">
           {projects.map((p) => (
-            <Panel key={p.id} className="p-4 flex items-center justify-between gap-3">
+            <Panel key={p.id} className="p-4 flex flex-wrap items-center justify-between gap-3">
               <div>
                 <div className="font-semibold text-sm text-[var(--vx-text)]">{p.title}</div>
                 <div className="text-xs text-[var(--vx-text-muted)]">
                   Default: {p.default_language} • Updated {new Date(p.updated_at).toLocaleDateString()}
                 </div>
+                {p.activeShareSlug && (
+                  <Link to={`/p/${p.activeShareSlug}`} className="text-xs font-mono text-[var(--vx-cyan)] hover:underline">
+                    /p/{p.activeShareSlug}
+                  </Link>
+                )}
               </div>
-              <Badge tone={p.is_public ? 'green' : 'neutral'}>
-                {p.is_public ? 'Public' : 'Private'}
-              </Badge>
+              <div className="flex items-center gap-2">
+                <Badge tone={p.is_public ? 'green' : 'neutral'}>
+                  {p.is_public ? 'Public' : 'Private'}
+                </Badge>
+                {p.activeShareSlug || p.is_public ? (
+                  <Button size="sm" variant="secondary" onClick={() => void handleRevokeShare(p)}>
+                    Revoke Share
+                  </Button>
+                ) : (
+                  <Button size="sm" variant="primary" onClick={() => void handleEnableShare(p)}>
+                    Share Publicly
+                  </Button>
+                )}
+              </div>
             </Panel>
           ))}
         </div>
@@ -556,14 +686,89 @@ export function MatchesPage() {
   );
 }
 
+interface NotificationRow {
+  id: string;
+  kind: string;
+  title: string;
+  body: string;
+  is_read: boolean;
+  created_at: string;
+}
+
 export function NotificationsPage() {
+  const { user } = useAuth();
+  const [items, setItems] = useState<NotificationRow[]>([]);
+  const [loading, setLoading] = useState(false);
+
+  const loadNotifications = React.useCallback(async () => {
+    const supabase = getSupabaseClient();
+    if (!supabase || !user) return;
+    setLoading(true);
+    const { data } = await supabase
+      .from('notifications')
+      .select('id, kind, title, body, is_read, created_at')
+      .eq('user_id', user.id)
+      .order('created_at', { ascending: false })
+      .limit(30);
+    setItems((data as NotificationRow[] | null) ?? []);
+    setLoading(false);
+  }, [user]);
+
+  useEffect(() => {
+    void loadNotifications();
+  }, [loadNotifications]);
+
+  if (!user) {
+    return (
+      <AuthGateCard
+        title="Notifications"
+        description="Sign in to receive friend requests, room invitations, campaign milestones, and streak updates."
+        icon={Bell}
+        phaseNote="Authenticated Route"
+      />
+    );
+  }
+
   return (
-    <AuthGateCard
-      title="Notifications"
-      description="Receive friend requests, room invitations, campaign milestones, and streak reminders."
-      icon={Bell}
-      phaseNote="Authenticated Route (Phase 5–7)"
-    />
+    <div className="max-w-3xl mx-auto px-4 sm:px-6 py-12 space-y-5">
+      <PageMeta title="Notifications — VEXORA" description="Your VEXORA notifications and invitations." />
+      <h1 className="text-2xl font-bold m-0" style={{ fontFamily: 'var(--vx-font-display)' }}>
+        Notifications
+      </h1>
+      {loading ? (
+        <Panel className="p-6 text-sm text-[var(--vx-text-muted)]">Loading notifications…</Panel>
+      ) : items.length === 0 ? (
+        <Panel className="p-6 text-sm text-[var(--vx-text-muted)]">No notifications yet.</Panel>
+      ) : (
+        <div className="space-y-3">
+          {items.map((n) => (
+            <Panel key={n.id} className="p-4 flex items-start justify-between gap-3">
+              <div className="space-y-1">
+                <div className="flex items-center gap-2">
+                  <Badge tone={n.is_read ? 'neutral' : 'cyan'}>{n.kind}</Badge>
+                  <span className="font-semibold text-sm">{n.title}</span>
+                </div>
+                <p className="text-xs text-[var(--vx-text-muted)] m-0">{n.body}</p>
+              </div>
+              {!n.is_read && (
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  onClick={async () => {
+                    const supabase = getSupabaseClient();
+                    if (!supabase) return;
+                    await supabase.from('notifications').update({ is_read: true }).eq('id', n.id);
+                    await loadNotifications();
+                  }}
+                >
+                  Mark read
+                </Button>
+              )}
+            </Panel>
+          ))}
+        </div>
+      )}
+    </div>
   );
 }
 

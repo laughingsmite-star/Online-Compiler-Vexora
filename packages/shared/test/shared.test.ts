@@ -1,12 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import {
   ALL_LANGUAGES,
+  buildContentDraftTemplate,
   buildContributionCalendar,
   calculateEloUpdate,
   calculateLevelFromXp,
   computeStreakUpdate,
   detectLanguageFromFilename,
   getLocalDateInTimezone,
+  LEARNING_PATH_CATALOG,
   normalizeJudgeOutput,
   sanitizeArchivePath,
   STARTER_PROBLEMS_REFERENCE,
@@ -222,5 +224,24 @@ describe('Competitive Judge Helpers & Reference Problems', () => {
       expect(prob.examples.length).toBeGreaterThan(0);
       expect(prob.supportedLanguages.length).toBeGreaterThan(0);
     }
+  });
+});
+
+describe('Phase 8 Learning Paths & Owner Content Drafter', () => {
+  it('ships valid runnable learning lessons and owner-approval-marked draft templates', () => {
+    expect(LEARNING_PATH_CATALOG.length).toBeGreaterThanOrEqual(3);
+    for (const path of LEARNING_PATH_CATALOG) {
+      expect(path.lessons.length).toBeGreaterThan(0);
+      for (const lesson of path.lessons) {
+        expect(lesson.starterCode.length).toBeGreaterThan(10);
+      }
+    }
+    const draft = buildContentDraftTemplate({
+      kind: 'coding_tip',
+      topic: 'Recursion Frames',
+      targetRoute: '/visualizer',
+    });
+    expect(draft).toContain('Owner Approval Required');
+    expect(draft).toContain('Recursion Frames');
   });
 });

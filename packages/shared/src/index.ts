@@ -7,3 +7,4 @@ export * from './gamification/streaks.js';
 export * from './rating/elo.js';
 export * from './competitive/problems.js';
 export * from './realtime/types.js';
+export * from './learning/paths.js';

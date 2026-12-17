@@ -18,6 +18,7 @@ import {
 } from '@vexora/shared';
 import { invokeAiProvider } from './aiProvider.js';
 import { registerCompetitiveRoutes, type CompetitiveEnv } from './competitive.js';
+import { registerCommunityRoutes } from './community.js';
 
 export interface Env extends CompetitiveEnv {
   ALLOWED_ORIGIN?: string;
@@ -353,6 +354,7 @@ export function createApiApp() {
   });
 
   registerCompetitiveRoutes(app);
+  registerCommunityRoutes(app);
 
   return app;
 }

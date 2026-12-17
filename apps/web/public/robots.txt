@@ -8,3 +8,5 @@ Disallow: /rooms
 Disallow: /matches
 Disallow: /settings
 Disallow: /notifications
+
+Sitemap: https://vexora.dev/sitemap.xml

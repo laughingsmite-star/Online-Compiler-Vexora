@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { BookOpen, Compass, Flame, Globe, Shield, Trophy, Users } from 'lucide-react';
+import { Flame, Globe, Trophy } from 'lucide-react';
 import type { ContributionCategory, ContributionRecord, StreakState } from '@vexora/shared';
 import { Badge, Panel } from '@/components/ui/Primitives';
 import { PageMeta } from '@/components/seo/PageMeta';
@@ -56,53 +56,6 @@ export function AlgorithmsPage() {
               className="text-xs font-medium text-[var(--vx-cyan)] hover:underline no-underline"
             >
               Inspect in Visualizer →
-            </Link>
-          </Panel>
-        ))}
-      </div>
-    </div>
-  );
-}
-
-const LEARNING_PATHS = [
-  { title: 'Python Fundamentals', level: 'Beginner', focus: 'Syntax, loops, functions, lists & tracing' },
-  { title: 'Data Structures & Memory', level: 'Intermediate', focus: 'Arrays, linked lists, stacks, queues, trees' },
-  { title: 'Algorithms & Complexity', level: 'Intermediate', focus: 'Sorting, searching, graphs, DP & Big-O' },
-  { title: 'C & C++ Memory Foundations', level: 'Intermediate', focus: 'Pointers, stack vs heap, references' },
-  { title: 'TypeScript & Modern JS', level: 'Beginner', focus: 'Types, async execution, recursion' },
-  { title: 'Competitive Programming Bootcamp', level: 'Advanced', focus: 'Problem patterns, greedy, number theory' },
-];
-
-export function LearnPage() {
-  return (
-    <div className="max-w-[1440px] mx-auto px-4 sm:px-6 py-10 space-y-6">
-      <PageMeta
-        title="Learning Paths — VEXORA"
-        description="Structured programming, data structure, and algorithm learning paths connected to the execution visualizer."
-      />
-      <div>
-        <Badge tone="green">Structured Curriculum</Badge>
-        <h1 className="text-3xl font-bold mt-2 mb-1" style={{ fontFamily: 'var(--vx-font-display)' }}>
-          Learning Environment
-        </h1>
-        <p className="text-sm text-[var(--vx-text-muted)] m-0">
-          Interactive lessons wired to the IDE and Visualizer (full progress sync activates in Phase 5 &amp; 8).
-        </p>
-      </div>
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-        {LEARNING_PATHS.map((path) => (
-          <Panel key={path.title} className="p-5 space-y-3">
-            <div className="flex items-center justify-between">
-              <BookOpen className="w-4 h-4 text-[var(--vx-cyan)]" aria-hidden="true" />
-              <Badge tone="neutral">{path.level}</Badge>
-            </div>
-            <h2 className="text-base font-semibold m-0">{path.title}</h2>
-            <p className="text-xs text-[var(--vx-text-muted)] m-0">{path.focus}</p>
-            <Link
-              to="/playground"
-              className="inline-block text-xs font-medium text-[var(--vx-violet)] hover:underline no-underline"
-            >
-              Open Starter Playground →
             </Link>
           </Panel>
         ))}
@@ -342,32 +295,6 @@ export function LeaderboardsPage() {
   );
 }
 
-export function CommunityPage() {
-  return (
-    <EmptyBackendState
-      badge="Phase 8 — Public Community"
-      title="Developer Community"
-      description="Featured community visualizations, discussions, and challenges appear here once Supabase community tables are connected."
-      icon={Users}
-      actionLabel="Explore Docs"
-      actionTo="/docs"
-    />
-  );
-}
-
-export function ExplorePage() {
-  return (
-    <EmptyBackendState
-      badge="Phase 8 — Opt-In Public Shares"
-      title="Explore Shared Projects"
-      description="Only projects explicitly marked public by their owners appear here. Private user projects are never listed automatically."
-      icon={Compass}
-      actionLabel="Build in Playground"
-      actionTo="/playground"
-    />
-  );
-}
-
 export function PublicProfilePage() {
   const { username } = useParams();
   const [profile, setProfile] = useState<UserProfile | null>(null);
@@ -495,20 +422,6 @@ export function PublicProfilePage() {
         <ContributionHeatmap records={records} streak={streak} title="Public Contributions" />
       )}
     </div>
-  );
-}
-
-export function SharedProjectPage() {
-  const { projectId } = useParams();
-  return (
-    <EmptyBackendState
-      badge="Opt-In Project Share"
-      title={`Shared Project: ${projectId ?? 'unknown'}`}
-      description="Public shared projects and revocable visualization links resolve via the Cloudflare Worker /shares API in Phase 8."
-      icon={Shield}
-      actionLabel="Open Playground"
-      actionTo="/playground"
-    />
   );
 }
 

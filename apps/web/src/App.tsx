@@ -8,14 +8,12 @@ import { PlaygroundPage } from '@/pages/PlaygroundPage';
 import { VisualizerPage } from '@/pages/VisualizerPage';
 import {
   AlgorithmsPage,
-  CommunityPage,
   ContestsPage,
-  ExplorePage,
   LeaderboardsPage,
-  LearnPage,
   PublicProfilePage,
-  SharedProjectPage,
 } from '@/pages/CatalogPages';
+import { LearnPage } from '@/pages/LearnPage';
+import { CommunityPage, ExplorePage, SharedProjectPage } from '@/pages/ShareAndExplorePages';
 import { ProblemsPage, ProblemDetailPage } from '@/pages/ProblemsPage';
 import { ActiveRoomPage, FriendsPage, RoomsPage } from '@/pages/MultiplayerPages';
 import {
@@ -42,6 +40,7 @@ export function AppRoutes() {
         <Route path="/visualizer" element={<VisualizerPage />} />
         <Route path="/algorithms" element={<AlgorithmsPage />} />
         <Route path="/learn" element={<LearnPage />} />
+        <Route path="/learn/:pathSlug" element={<LearnPage />} />
         <Route path="/problems" element={<ProblemsPage />} />
         <Route path="/problems/:slug" element={<ProblemDetailPage />} />
         <Route path="/contests" element={<ContestsPage />} />

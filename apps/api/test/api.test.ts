@@ -183,4 +183,40 @@ describe('Cloudflare Worker API Gateway', () => {
     );
     expect(start401.status).toBe(401);
   });
+
+  it('validates /api/analytics and /api/referrals/claim safely without configured DB', async () => {
+    const app = createApiApp();
+    const res503 = await app.request(
+      '/api/analytics',
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ eventName: 'page_view', route: '/learn' }),
+      },
+      {}
+    );
+    expect(res503.status).toBe(503);
+
+    const badEvent = await app.request(
+      '/api/analytics',
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ eventName: 'invalid_event', route: '/learn' }),
+      },
+      { SUPABASE_URL: 'https://example.supabase.co', SUPABASE_SERVICE_ROLE_KEY: 'srv' }
+    );
+    expect(badEvent.status).toBe(400);
+
+    const ref401 = await app.request(
+      '/api/referrals/claim',
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ code: 'alice' }),
+      },
+      { SUPABASE_URL: 'https://example.supabase.co', SUPABASE_SERVICE_ROLE_KEY: 'srv' }
+    );
+    expect(ref401.status).toBe(401);
+  });
 });
