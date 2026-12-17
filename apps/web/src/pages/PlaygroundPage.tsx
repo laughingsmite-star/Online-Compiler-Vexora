@@ -34,7 +34,9 @@ import {
   ALL_LANGUAGES,
   getLanguageDefinition,
   sanitizeArchivePath,
+  validateExecutionTrace,
   type ExecutionResult,
+  type ExecutionTrace,
   type LanguageId,
   type SandboxHealthStatus,
 } from '@vexora/shared';
@@ -44,6 +46,15 @@ import {
   HAS_CONFIGURED_API,
 } from '@/lib/execution/executionManager';
 import { buildSandboxedHtmlPreview } from '@/lib/execution/htmlPreview';
+import { buildTraceTimeline, getFrameStateAt } from '@/lib/visualizer/traceReducer';
+import { TimelineControls } from '@/components/visualizer/TimelineControls';
+import {
+  CallStackView,
+  DataStructureView,
+  MemoryExplorerView,
+  RecursionTreeView,
+  VariableInspectorView,
+} from '@/components/visualizer/VisualizerPanels';
 import {
   closeTab,
   createDefaultWorkspace,
@@ -113,6 +124,13 @@ export function PlaygroundPage() {
   const [execResult, setExecResult] = useState<ExecutionResult | null>(null);
   const [htmlPreviewDoc, setHtmlPreviewDoc] = useState<string | null>(null);
   const [sandboxHealth, setSandboxHealth] = useState<SandboxHealthStatus | null>(null);
+
+  // Trace & visualizer state
+  const [trace, setTrace] = useState<ExecutionTrace | null>(null);
+  const [traceStep, setTraceStep] = useState(0);
+  const [tracePlaying, setTracePlaying] = useState(false);
+  const [traceSpeed, setTraceSpeed] = useState(1);
+  const decorationsRef = useRef<Monaco.editor.IEditorDecorationsCollection | null>(null);
 
   // Modal dialogs
   const [modalMode, setModalMode] = useState<
@@ -333,7 +351,55 @@ export function PlaygroundPage() {
     return false;
   }, [activeFile, activeLangDef, sandboxHealth]);
 
-  async function handleRun() {
+  const traceTimeline = useMemo(() => (trace ? buildTraceTimeline(trace) : null), [trace]);
+  const traceFrameState = useMemo(
+    () => (traceTimeline ? getFrameStateAt(traceTimeline, traceStep) : null),
+    [traceTimeline, traceStep]
+  );
+
+  useEffect(() => {
+    if (!tracePlaying || !trace) return;
+    const id = window.setInterval(() => {
+      setTraceStep((prev) => {
+        if (prev >= trace.events.length - 1) {
+          setTracePlaying(false);
+          return prev;
+        }
+        return prev + 1;
+      });
+    }, Math.max(120, Math.round(650 / traceSpeed)));
+    return () => window.clearInterval(id);
+  }, [tracePlaying, traceSpeed, trace]);
+
+  useEffect(() => {
+    const editor = editorRef.current;
+    if (!editor || !activeFile) return;
+    if (!decorationsRef.current) {
+      decorationsRef.current = editor.createDecorationsCollection([]);
+    }
+    if (traceFrameState && traceFrameState.activeFile === activeFile.path) {
+      const line = traceFrameState.activeLine;
+      decorationsRef.current.set([
+        {
+          range: {
+            startLineNumber: line,
+            startColumn: 1,
+            endLineNumber: line,
+            endColumn: 1,
+          },
+          options: {
+            isWholeLine: true,
+            className: 'vx-monaco-active-line',
+          },
+        },
+      ]);
+      editor.revealLineInCenterIfOutsideViewport(line);
+    } else {
+      decorationsRef.current.set([]);
+    }
+  }, [traceFrameState, activeFile, monacoReady]);
+
+  async function handleRun(mode: 'run' | 'trace' = 'run') {
     if (!activeFile || !canExecuteActive || isRunning) return;
     const files = workspace.nodes
       .filter((n) => n.kind === 'file')
@@ -349,9 +415,12 @@ export function PlaygroundPage() {
     }
 
     setIsRunning(true);
+    setTracePlaying(false);
     setShowBottom(true);
     setBottomTab('stdout');
-    setStatusMessage(`Running ${activeFile.name} (${activeLangDef.name})...`);
+    setStatusMessage(
+      `${mode === 'trace' ? 'Tracing' : 'Running'} ${activeFile.name} (${activeLangDef.name})...`
+    );
 
     const result = await executeCode({
       executionId: crypto.randomUUID?.() ?? `exec-${Date.now()}`,
@@ -359,14 +428,30 @@ export function PlaygroundPage() {
       files,
       entryFile: activeFile.path,
       stdin: stdinValue,
-      mode: 'run',
+      mode,
     });
 
     setExecResult(result);
     setIsRunning(false);
 
+    if (mode === 'trace' && result.trace) {
+      const check = validateExecutionTrace(result.trace);
+      if (check.valid) {
+        setTrace(result.trace);
+        setTraceStep(0);
+        setShowRight(true);
+        setRightTab('visualizer');
+      }
+    } else if (mode === 'run') {
+      setTrace(null);
+    }
+
     if (result.status === 'ok') {
-      setStatusMessage(`Completed in ${result.durationMs} ms.`);
+      setStatusMessage(
+        mode === 'trace' && result.trace
+          ? `Recorded ${result.trace.metadata.totalEvents} trace events in ${result.durationMs} ms.`
+          : `Completed in ${result.durationMs} ms.`
+      );
       setBottomTab('stdout');
     } else {
       setStatusMessage(`Finished with status: ${result.status} (${result.durationMs} ms).`);
@@ -457,7 +542,7 @@ export function PlaygroundPage() {
             </label>
           )}
 
-          {/* Execution Button (Honest Capability Enforcement) */}
+          {/* Execution & Trace Buttons (Honest Capability Enforcement) */}
           <Button
             size="sm"
             variant="primary"
@@ -467,7 +552,7 @@ export function PlaygroundPage() {
                 ? `Run ${activeLangDef.name}`
                 : activeLangDef.capabilities.unavailableReason ?? 'Runtime unavailable'
             }
-            onClick={() => void handleRun()}
+            onClick={() => void handleRun('run')}
           >
             <Play className="w-3.5 h-3.5" aria-hidden="true" />
             <span>
@@ -480,6 +565,19 @@ export function PlaygroundPage() {
                   : 'Runtime Unavailable'}
             </span>
           </Button>
+
+          {activeLangDef.capabilities.trace && canExecuteActive && (
+            <Button
+              size="sm"
+              variant="secondary"
+              disabled={isRunning}
+              onClick={() => void handleRun('trace')}
+              title={`Trace and visualize ${activeLangDef.name} execution`}
+            >
+              <Eye className="w-3.5 h-3.5 text-[var(--vx-cyan)]" aria-hidden="true" />
+              <span>Visualize</span>
+            </Button>
+          )}
         </div>
 
         {/* Right Toolbar Controls: Editor Controls & Download Menu */}
@@ -1138,34 +1236,78 @@ export function PlaygroundPage() {
                   </div>
                 )}
                 {rightTab === 'inspector' && (
-                  <div className="space-y-2">
+                  <div className="space-y-3">
                     <Badge tone="cyan">Variable Inspector</Badge>
-                    <p className="text-[var(--vx-text-muted)] leading-relaxed m-0">
-                      Run code with tracing enabled (Phase 2–3) to inspect variable creation,
-                      mutations, scopes, and previous/current values step-by-step.
-                    </p>
+                    {traceFrameState ? (
+                      <VariableInspectorView state={traceFrameState} />
+                    ) : (
+                      <p className="text-[var(--vx-text-muted)] leading-relaxed m-0">
+                        Click <strong>Visualize</strong> to record an execution trace and inspect
+                        variables, scopes, and mutations step-by-step.
+                      </p>
+                    )}
                   </div>
                 )}
                 {rightTab === 'stack' && (
-                  <div className="space-y-2">
+                  <div className="space-y-3">
                     <Badge tone="violet">Call Stack</Badge>
-                    <p className="text-[var(--vx-text-muted)] leading-relaxed m-0">
-                      Active stack frames, function arguments, and return values appear here during
-                      trace replay.
-                    </p>
+                    {traceFrameState ? (
+                      <CallStackView state={traceFrameState} />
+                    ) : (
+                      <p className="text-[var(--vx-text-muted)] leading-relaxed m-0">
+                        Active stack frames, function arguments, and return values appear here during
+                        trace replay.
+                      </p>
+                    )}
                   </div>
                 )}
                 {rightTab === 'visualizer' && (
-                  <div className="space-y-2">
-                    <Badge tone="violet">Execution Visualizer</Badge>
-                    <p className="text-[var(--vx-text-muted)] leading-relaxed m-0">
-                      Trace coverage for {activeLangDef.name}:{' '}
-                      <strong className="text-[var(--vx-text)]">
-                        {activeLangDef.capabilities.traceDepth}
-                      </strong>
-                      . Full timeline scrubbing, memory diagrams, and data-structure animations
-                      unlock in Phase 3.
-                    </p>
+                  <div className="space-y-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <Badge tone="violet">Execution Visualizer</Badge>
+                      {trace && (
+                        <span className="text-[11px] font-mono text-[var(--vx-text-subtle)]">
+                          {trace.metadata.totalEvents} events
+                        </span>
+                      )}
+                    </div>
+                    {trace && traceFrameState ? (
+                      <div className="space-y-3">
+                        <TimelineControls
+                          stepIndex={traceStep}
+                          totalSteps={trace.events.length}
+                          isPlaying={tracePlaying}
+                          speed={traceSpeed}
+                          onStepChange={(s) => {
+                            setTracePlaying(false);
+                            setTraceStep(s);
+                          }}
+                          onTogglePlay={() => {
+                            if (traceStep >= trace.events.length - 1) setTraceStep(0);
+                            setTracePlaying((p) => !p);
+                          }}
+                          onRestart={() => {
+                            setTracePlaying(false);
+                            setTraceStep(0);
+                          }}
+                          onSpeedChange={setTraceSpeed}
+                        />
+                        <DataStructureView state={traceFrameState} />
+                        <MemoryExplorerView state={traceFrameState} coverage={trace.coverage} />
+                        {traceFrameState.recursionNodes.length > 0 && (
+                          <RecursionTreeView state={traceFrameState} />
+                        )}
+                      </div>
+                    ) : (
+                      <p className="text-[var(--vx-text-muted)] leading-relaxed m-0">
+                        Trace coverage for {activeLangDef.name}:{' '}
+                        <strong className="text-[var(--vx-text)]">
+                          {activeLangDef.capabilities.traceDepth}
+                        </strong>
+                        . Click <strong>Visualize</strong> in the toolbar to step through execution
+                        in the editor.
+                      </p>
+                    )}
                   </div>
                 )}
                 {rightTab === 'ai' && (

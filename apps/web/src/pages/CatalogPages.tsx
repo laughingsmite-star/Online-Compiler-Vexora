@@ -5,18 +5,18 @@ import { Badge, Panel } from '@/components/ui/Primitives';
 import { PageMeta } from '@/components/seo/PageMeta';
 
 const ALGORITHM_CATALOG = [
-  { name: 'Bubble Sort', category: 'Sorting', complexity: 'O(n²)', space: 'O(1)' },
-  { name: 'Selection Sort', category: 'Sorting', complexity: 'O(n²)', space: 'O(1)' },
-  { name: 'Insertion Sort', category: 'Sorting', complexity: 'O(n²)', space: 'O(1)' },
-  { name: 'Merge Sort', category: 'Sorting', complexity: 'O(n log n)', space: 'O(n)' },
-  { name: 'Quick Sort', category: 'Sorting', complexity: 'O(n log n) avg', space: 'O(log n)' },
-  { name: 'Heap Sort', category: 'Sorting', complexity: 'O(n log n)', space: 'O(1)' },
-  { name: 'Linear Search', category: 'Searching', complexity: 'O(n)', space: 'O(1)' },
-  { name: 'Binary Search', category: 'Searching', complexity: 'O(log n)', space: 'O(1)' },
-  { name: 'Breadth-First Search (BFS)', category: 'Graphs', complexity: 'O(V + E)', space: 'O(V)' },
-  { name: 'Depth-First Search (DFS)', category: 'Graphs', complexity: 'O(V + E)', space: 'O(V)' },
-  { name: 'Dynamic Programming', category: 'Paradigms', complexity: 'Problem-dependent', space: 'O(states)' },
-  { name: 'Backtracking', category: 'Paradigms', complexity: 'Exponential', space: 'O(depth)' },
+  { id: 'bubble-sort', name: 'Bubble Sort', category: 'Sorting', complexity: 'O(n²)', space: 'O(1)' },
+  { id: 'selection-sort', name: 'Selection Sort', category: 'Sorting', complexity: 'O(n²)', space: 'O(1)' },
+  { id: 'insertion-sort', name: 'Insertion Sort', category: 'Sorting', complexity: 'O(n²)', space: 'O(1)' },
+  { id: 'merge-sort', name: 'Merge Sort', category: 'Sorting', complexity: 'O(n log n)', space: 'O(n)' },
+  { id: 'quick-sort', name: 'Quick Sort', category: 'Sorting', complexity: 'O(n log n) avg', space: 'O(log n)' },
+  { id: 'heap-sort', name: 'Heap Sort', category: 'Sorting', complexity: 'O(n log n)', space: 'O(1)' },
+  { id: 'linear-search', name: 'Linear Search', category: 'Searching', complexity: 'O(n)', space: 'O(1)' },
+  { id: 'binary-search', name: 'Binary Search', category: 'Searching', complexity: 'O(log n)', space: 'O(1)' },
+  { id: 'bfs-graph', name: 'Breadth-First Search (BFS)', category: 'Graphs', complexity: 'O(V + E)', space: 'O(V)' },
+  { id: 'dfs-graph', name: 'Depth-First Search (DFS)', category: 'Graphs', complexity: 'O(V + E)', space: 'O(V)' },
+  { id: 'dp-fib', name: 'Dynamic Programming (Tabulation)', category: 'Dynamic Programming', complexity: 'O(n)', space: 'O(n)' },
+  { id: 'backtracking-subsets', name: 'Backtracking (Subsets)', category: 'Backtracking', complexity: 'O(n · 2ⁿ)', space: 'O(n)' },
 ];
 
 export function AlgorithmsPage() {
@@ -48,7 +48,7 @@ export function AlgorithmsPage() {
               </p>
             </div>
             <Link
-              to="/visualizer"
+              to={`/visualizer?preset=${alg.id}`}
               className="text-xs font-medium text-[var(--vx-cyan)] hover:underline no-underline"
             >
               Inspect in Visualizer →

@@ -14,8 +14,39 @@ function runInTimeoutWorker(
   const timeoutMs = request.limits?.timeoutMs ?? DEFAULT_EXECUTION_LIMITS.timeoutMs;
 
   return new Promise((resolve) => {
+    if (typeof Worker === 'undefined') {
+      resolve({
+        executionId: request.executionId,
+        language: request.language,
+        status: 'unavailable',
+        stdout: '',
+        stderr: 'Web Workers are not supported in this environment.',
+        exitCode: null,
+        durationMs: 0,
+        truncatedOutput: false,
+        unavailableReason: 'Web Workers are not supported in this environment.',
+      });
+      return;
+    }
+
     const start = performance.now();
-    const worker = createWorker();
+    let worker: Worker;
+    try {
+      worker = createWorker();
+    } catch (err) {
+      resolve({
+        executionId: request.executionId,
+        language: request.language,
+        status: 'unavailable',
+        stdout: '',
+        stderr: err instanceof Error ? err.message : 'Failed to create Web Worker.',
+        exitCode: null,
+        durationMs: 0,
+        truncatedOutput: false,
+        unavailableReason: 'Failed to create execution worker.',
+      });
+      return;
+    }
     let settled = false;
 
     const timer = window.setTimeout(() => {

@@ -125,3 +125,8 @@ dialog::backdrop {
     border: 1px solid CanvasText;
   }
 }
+
+.vx-monaco-active-line {
+  background: rgba(139, 92, 246, 0.22);
+  border-left: 3px solid var(--vx-violet);
+}
