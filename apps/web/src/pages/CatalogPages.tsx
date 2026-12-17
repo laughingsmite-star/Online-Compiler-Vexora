@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { BookOpen, Compass, Flame, Globe, Search, Shield, Trophy, Users } from 'lucide-react';
+import { BookOpen, Compass, Flame, Globe, Shield, Trophy, Users } from 'lucide-react';
 import type { ContributionCategory, ContributionRecord, StreakState } from '@vexora/shared';
 import { Badge, Panel } from '@/components/ui/Primitives';
 import { PageMeta } from '@/components/seo/PageMeta';
@@ -111,42 +111,234 @@ export function LearnPage() {
   );
 }
 
-export function ProblemsPage() {
-  return (
-    <EmptyBackendState
-      badge="Phase 6 — Competitive Platform"
-      title="Programming Problem Library"
-      description="Problem statements, difficulty filters, and server-side judging against hidden test cases connect when the Supabase database and sandbox judge are provisioned in Phase 6."
-      icon={Search}
-      actionLabel="Practice in Playground"
-      actionTo="/playground"
-    />
-  );
+interface ContestRow {
+  id: string;
+  slug: string;
+  title: string;
+  description: string;
+  cadence: string;
+  starts_at: string;
+  ends_at: string;
+  is_rated: boolean;
 }
 
 export function ContestsPage() {
+  const [contests, setContests] = useState<ContestRow[]>([]);
+  const [loading, setLoading] = useState(isSupabaseConfigured);
+
+  useEffect(() => {
+    const supabase = getSupabaseClient();
+    if (!supabase) {
+      setLoading(false);
+      return;
+    }
+    let cancelled = false;
+    void (async () => {
+      const { data } = await supabase
+        .from('contests')
+        .select('id, slug, title, description, cadence, starts_at, ends_at, is_rated')
+        .order('starts_at', { ascending: false })
+        .limit(20);
+      if (!cancelled) {
+        setContests((data as ContestRow[] | null) ?? []);
+        setLoading(false);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  if (!isSupabaseConfigured) {
+    return (
+      <EmptyBackendState
+        badge="Competitions — Backend Required"
+        title="Contests & Campaigns"
+        description="Configure Supabase to browse live contests and register with server-validated submissions. No fabricated contests or participant counts are displayed."
+        icon={Flame}
+        actionLabel="Practice Problems"
+        actionTo="/problems"
+      />
+    );
+  }
+
   return (
-    <EmptyBackendState
-      badge="Phase 6 & 8 — Competitions"
-      title="Contests & Campaigns"
-      description="Daily challenges, weekly friend leagues, and seasonal campaigns require an active Supabase backend. No fabricated contests are displayed."
-      icon={Flame}
-      actionLabel="Explore Algorithms"
-      actionTo="/algorithms"
-    />
+    <div className="max-w-[1440px] mx-auto px-4 sm:px-6 py-10 space-y-6">
+      <PageMeta
+        title="Contests — VEXORA"
+        description="Browse scheduled and active VEXORA competitive programming contests."
+      />
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <Badge tone="violet">Rated &amp; Practice Contests</Badge>
+          <h1 className="text-3xl font-bold mt-2 mb-1" style={{ fontFamily: 'var(--vx-font-display)' }}>
+            Competitions
+          </h1>
+          <p className="text-sm text-[var(--vx-text-muted)] m-0">
+            Live schedules pulled directly from PostgreSQL. Server-authoritative judging only.
+          </p>
+        </div>
+        <Link
+          to="/rooms"
+          className="px-4 py-2 rounded-[var(--vx-radius-sm)] bg-[var(--vx-violet)] text-white text-xs font-medium no-underline hover:opacity-90"
+        >
+          Host Private Duel
+        </Link>
+      </div>
+
+      {loading ? (
+        <Panel className="p-6 text-sm text-[var(--vx-text-muted)]">Loading contests…</Panel>
+      ) : contests.length === 0 ? (
+        <Panel className="p-6 text-sm text-[var(--vx-text-muted)]">
+          No contests are currently published in this Supabase project. Try solving problems in{' '}
+          <Link to="/problems" className="text-[var(--vx-cyan)] underline">
+            /problems
+          </Link>{' '}
+          or creating a private room in{' '}
+          <Link to="/rooms" className="text-[var(--vx-cyan)] underline">
+            /rooms
+          </Link>
+          .
+        </Panel>
+      ) : (
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+          {contests.map((contest) => {
+            const now = Date.now();
+            const startMs = Date.parse(contest.starts_at);
+            const endMs = Date.parse(contest.ends_at);
+            const status = now < startMs ? 'upcoming' : now <= endMs ? 'running' : 'ended';
+            return (
+              <Panel key={contest.id} className="p-5 space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <Badge tone={status === 'running' ? 'green' : contest.is_rated ? 'violet' : 'neutral'}>
+                    {contest.cadence} · {status}
+                  </Badge>
+                  <span className="text-[11px] font-mono text-[var(--vx-text-muted)]">
+                    {contest.is_rated ? 'Rated (Elo)' : 'Unrated'}
+                  </span>
+                </div>
+                <h2 className="text-base font-semibold m-0">{contest.title}</h2>
+                {contest.description && (
+                  <p className="text-xs text-[var(--vx-text-muted)] m-0">{contest.description}</p>
+                )}
+                <div className="text-[11px] text-[var(--vx-text-dim)] font-mono">
+                  {new Date(contest.starts_at).toLocaleString()} → {new Date(contest.ends_at).toLocaleString()}
+                </div>
+              </Panel>
+            );
+          })}
+        </div>
+      )}
+    </div>
   );
 }
 
+interface LeaderboardRow {
+  username: string;
+  display_name: string;
+  competitive_rating: number;
+  xp: number;
+  level: number;
+  privacy_settings: { showRating?: boolean } | null;
+}
+
 export function LeaderboardsPage() {
+  const [rows, setRows] = useState<LeaderboardRow[]>([]);
+  const [loading, setLoading] = useState(isSupabaseConfigured);
+
+  useEffect(() => {
+    const supabase = getSupabaseClient();
+    if (!supabase) {
+      setLoading(false);
+      return;
+    }
+    let cancelled = false;
+    void (async () => {
+      const { data } = await supabase
+        .from('profiles')
+        .select('username, display_name, competitive_rating, xp, level, privacy_settings')
+        .eq('is_public', true)
+        .order('competitive_rating', { ascending: false })
+        .limit(50);
+      if (!cancelled) {
+        const visible = ((data as LeaderboardRow[] | null) ?? []).filter(
+          (r) => r.privacy_settings?.showRating !== false
+        );
+        setRows(visible);
+        setLoading(false);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  if (!isSupabaseConfigured) {
+    return (
+      <EmptyBackendState
+        badge="Validated Rankings — Backend Required"
+        title="Competitive Leaderboards"
+        description="Global and friends rankings populate strictly from server-validated match and contest verdicts once Supabase is connected."
+        icon={Trophy}
+        actionLabel="Browse Problems"
+        actionTo="/problems"
+      />
+    );
+  }
+
   return (
-    <EmptyBackendState
-      badge="Phase 6 — Validated Rankings"
-      title="Competitive Leaderboards"
-      description="Global, friends, weekly, monthly, and seasonal rankings are populated strictly from server-validated match and contest verdicts."
-      icon={Trophy}
-      actionLabel="Open IDE"
-      actionTo="/playground"
-    />
+    <div className="max-w-4xl mx-auto px-4 sm:px-6 py-10 space-y-6">
+      <PageMeta
+        title="Leaderboards — VEXORA"
+        description="Server-validated competitive rating and XP rankings on VEXORA."
+      />
+      <div>
+        <Badge tone="violet">Server-Validated Elo</Badge>
+        <h1 className="text-3xl font-bold mt-2 mb-1" style={{ fontFamily: 'var(--vx-font-display)' }}>
+          Global Leaderboard
+        </h1>
+        <p className="text-sm text-[var(--vx-text-muted)] m-0">
+          Only users who opt in to public rating visibility appear here. Ratings update exclusively via server-side judging.
+        </p>
+      </div>
+
+      <Panel className="overflow-hidden">
+        {loading ? (
+          <div className="p-6 text-sm text-[var(--vx-text-muted)]">Loading standings…</div>
+        ) : rows.length === 0 ? (
+          <div className="p-6 text-sm text-[var(--vx-text-muted)]">
+            No public rated competitors yet. Compete in a rated room or contest to appear on the board.
+          </div>
+        ) : (
+          <table className="w-full text-left text-xs border-collapse">
+            <thead>
+              <tr className="border-b border-[var(--vx-border)] text-[var(--vx-text-muted)] uppercase tracking-wider text-[10px]">
+                <th className="py-3 px-4">#</th>
+                <th className="py-3 px-4">Developer</th>
+                <th className="py-3 px-4">Elo Rating</th>
+                <th className="py-3 px-4">Level</th>
+                <th className="py-3 px-4">XP</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((r, index) => (
+                <tr key={r.username} className="border-b border-[var(--vx-border)] last:border-b-0">
+                  <td className="py-3 px-4 font-mono text-[var(--vx-text-muted)]">{index + 1}</td>
+                  <td className="py-3 px-4 font-medium">
+                    <Link to={`/u/${r.username}`} className="text-[var(--vx-text)] hover:text-[var(--vx-cyan)] no-underline">
+                      {r.display_name || `@${r.username}`} <span className="text-[var(--vx-text-dim)] font-mono">@{r.username}</span>
+                    </Link>
+                  </td>
+                  <td className="py-3 px-4 font-mono text-[var(--vx-cyan)]">{r.competitive_rating}</td>
+                  <td className="py-3 px-4 font-mono">Lv {r.level}</td>
+                  <td className="py-3 px-4 font-mono text-[var(--vx-text-muted)]">{r.xp}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </Panel>
+    </div>
   );
 }
 

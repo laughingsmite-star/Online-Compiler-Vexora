@@ -1,7 +1,12 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import http from 'node:http';
 import { validateExecutionRequest, type ExecutionRequest } from '@vexora/shared';
-import { detectNativeCompilers, executeNativeJob } from './runner.js';
+import {
+  detectNativeCompilers,
+  executeJudgeBatch,
+  executeNativeJob,
+  type JudgeBatchRequest,
+} from './runner.js';
 
 const PORT = Number(process.env.PORT ?? 4001);
 const HMAC_SECRET = process.env.SANDBOX_HMAC_SECRET ?? '';
@@ -76,6 +81,40 @@ const server = http.createServer((req, res) => {
       } catch (err) {
         sendJson(res, 500, {
           error: err instanceof Error ? err.message : 'Sandbox internal error',
+        });
+      }
+    });
+    return;
+  }
+
+  if (req.method === 'POST' && req.url === '/judge') {
+    const chunks: Buffer[] = [];
+    let size = 0;
+
+    req.on('data', (chunk: Buffer) => {
+      size += chunk.length;
+      if (size > MAX_BODY_BYTES) {
+        sendJson(res, 413, { error: 'Payload too large' });
+        req.destroy();
+        return;
+      }
+      chunks.push(chunk);
+    });
+
+    req.on('end', async () => {
+      try {
+        const rawBody = Buffer.concat(chunks).toString('utf8');
+        const sig = req.headers['x-vexora-signature'];
+        if (!verifyHmac(rawBody, Array.isArray(sig) ? sig[0] : sig)) {
+          sendJson(res, 401, { error: 'Invalid sandbox signature' });
+          return;
+        }
+        const parsed = JSON.parse(rawBody) as JudgeBatchRequest;
+        const result = await executeJudgeBatch(parsed);
+        sendJson(res, 200, result);
+      } catch (err) {
+        sendJson(res, 500, {
+          error: err instanceof Error ? err.message : 'Judge error',
         });
       }
     });

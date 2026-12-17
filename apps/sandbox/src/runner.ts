@@ -5,10 +5,12 @@ import os from 'node:os';
 import path from 'node:path';
 import {
   DEFAULT_EXECUTION_LIMITS,
+  normalizeJudgeOutput,
   sanitizeArchivePath,
   truncateOutputText,
   type ExecutionRequest,
   type ExecutionResult,
+  type JudgeVerdict,
   type LanguageId,
 } from '@vexora/shared';
 
@@ -297,6 +299,159 @@ export async function executeNativeJob(req: ExecutionRequest): Promise<Execution
       exitCode: runRes.exitCode,
       durationMs: runRes.durationMs,
       truncatedOutput: runRes.truncated,
+    };
+  } finally {
+    await rm(jobDir, { recursive: true, force: true }).catch(() => {});
+  }
+}
+
+export interface JudgeBatchRequest {
+  language: LanguageId;
+  sourceCode: string;
+  timeLimitMs?: number;
+  testCases: Array<{ input: string; expectedOutput: string }>;
+}
+
+export interface JudgeBatchResult {
+  verdict: JudgeVerdict;
+  passedCount: number;
+  totalCount: number;
+  runtimeMs: number;
+  message: string;
+}
+
+export async function executeJudgeBatch(req: JudgeBatchRequest): Promise<JudgeBatchResult> {
+  const totalCount = req.testCases.length;
+  const timeLimitMs = Math.min(req.timeLimitMs ?? 2000, 5000);
+  if (totalCount === 0) {
+    return {
+      verdict: 'unavailable',
+      passedCount: 0,
+      totalCount: 0,
+      runtimeMs: 0,
+      message: 'Problem has no configured test cases.',
+    };
+  }
+
+  const jobDir = await mkdtemp(path.join(os.tmpdir(), `vexora-judge-${randomUUID().slice(0, 8)}-`));
+  try {
+    let runCmd = '';
+    let runArgs: string[] = [];
+
+    if (req.language === 'python') {
+      const pyBin = commandExists('python3') ? 'python3' : commandExists('python') ? 'python' : '';
+      if (!pyBin) {
+        return {
+          verdict: 'unavailable',
+          passedCount: 0,
+          totalCount,
+          runtimeMs: 0,
+          message: 'Python runtime unavailable in judge sandbox.',
+        };
+      }
+      const pyPath = path.join(jobDir, 'solution.py');
+      await writeFile(pyPath, req.sourceCode, 'utf8');
+      runCmd = pyBin;
+      runArgs = [pyPath];
+    } else if (req.language === 'javascript') {
+      const jsPath = path.join(jobDir, 'solution.js');
+      await writeFile(jsPath, req.sourceCode, 'utf8');
+      runCmd = process.execPath;
+      runArgs = [jsPath];
+    } else if (req.language === 'c' || req.language === 'cpp') {
+      const compiler = req.language === 'c' ? 'gcc' : 'g++';
+      const srcFile = req.language === 'c' ? 'solution.c' : 'solution.cpp';
+      const outBin = path.join(jobDir, process.platform === 'win32' ? 'sol.exe' : 'sol.out');
+      await writeFile(path.join(jobDir, srcFile), req.sourceCode, 'utf8');
+      const comp = await runProcess(
+        compiler,
+        [req.language === 'c' ? '-std=c17' : '-std=c++20', '-O2', srcFile, '-o', outBin],
+        jobDir,
+        '',
+        8000,
+        16384
+      );
+      if (comp.timedOut || comp.exitCode !== 0) {
+        return {
+          verdict: comp.timedOut ? 'tle' : 'compile_error',
+          passedCount: 0,
+          totalCount,
+          runtimeMs: comp.durationMs,
+          message: comp.stderr || 'Compilation failed.',
+        };
+      }
+      runCmd = outBin;
+      runArgs = [];
+    } else if (req.language === 'java') {
+      const mainClass = resolveJavaMainClass('Main.java', req.sourceCode);
+      const srcName = `${mainClass}.java`;
+      await writeFile(path.join(jobDir, srcName), req.sourceCode, 'utf8');
+      const comp = await runProcess('javac', [srcName], jobDir, '', 10000, 16384);
+      if (comp.timedOut || comp.exitCode !== 0) {
+        return {
+          verdict: comp.timedOut ? 'tle' : 'compile_error',
+          passedCount: 0,
+          totalCount,
+          runtimeMs: comp.durationMs,
+          message: comp.stderr || 'Java compilation failed.',
+        };
+      }
+      runCmd = 'java';
+      runArgs = ['-Xmx128m', '-cp', jobDir, mainClass];
+    } else {
+      return {
+        verdict: 'unavailable',
+        passedCount: 0,
+        totalCount,
+        runtimeMs: 0,
+        message: `Server judge does not support ${req.language} yet.`,
+      };
+    }
+
+    let passedCount = 0;
+    let maxRuntimeMs = 0;
+
+    for (let i = 0; i < req.testCases.length; i++) {
+      const tc = req.testCases[i]!;
+      const res = await runProcess(runCmd, runArgs, jobDir, tc.input, timeLimitMs, 65536);
+      maxRuntimeMs = Math.max(maxRuntimeMs, res.durationMs);
+
+      if (res.timedOut) {
+        return {
+          verdict: 'tle',
+          passedCount,
+          totalCount,
+          runtimeMs: maxRuntimeMs,
+          message: `Time limit exceeded on test case ${i + 1}.`,
+        };
+      }
+      if (res.exitCode !== 0) {
+        return {
+          verdict: 'runtime_error',
+          passedCount,
+          totalCount,
+          runtimeMs: maxRuntimeMs,
+          message: `Runtime error on test case ${i + 1}: ${res.stderr.slice(0, 300)}`,
+        };
+      }
+      if (normalizeJudgeOutput(res.stdout) !== normalizeJudgeOutput(tc.expectedOutput)) {
+        return {
+          verdict: 'wrong_answer',
+          passedCount,
+          totalCount,
+          runtimeMs: maxRuntimeMs,
+          message: `Wrong answer on test case ${i + 1}.`,
+        };
+      }
+      passedCount += 1;
+    }
+
+    return {
+      verdict: 'accepted',
+      passedCount,
+      totalCount,
+      runtimeMs: maxRuntimeMs,
+      message: `Accepted (${passedCount}/${totalCount} test cases passed).`,
     };
   } finally {
     await rm(jobDir, { recursive: true, force: true }).catch(() => {});

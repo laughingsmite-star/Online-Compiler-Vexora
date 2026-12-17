@@ -7,7 +7,9 @@ import {
   computeStreakUpdate,
   detectLanguageFromFilename,
   getLocalDateInTimezone,
+  normalizeJudgeOutput,
   sanitizeArchivePath,
+  STARTER_PROBLEMS_REFERENCE,
   truncateOutputText,
   validateExecutionRequest,
   validateExecutionTrace,
@@ -204,5 +206,21 @@ describe('Streaks, Contribution Heatmap, XP & Elo', () => {
     const elo = calculateEloUpdate({ ratingA: 1200, ratingB: 1400, scoreA: 1 });
     expect(elo.deltaA).toBeGreaterThan(0);
     expect(elo.deltaB).toBeLessThan(0);
+  });
+});
+
+describe('Competitive Judge Helpers & Reference Problems', () => {
+  it('normalizes trailing spaces and CRLF line endings identically', () => {
+    expect(normalizeJudgeOutput('1 2  \r\n3 4 \n\n')).toBe('1 2\n3 4');
+    expect(normalizeJudgeOutput('  \n42\r\n')).toBe('42');
+  });
+
+  it('ships valid starter problems with public sample cases and starter templates', () => {
+    expect(STARTER_PROBLEMS_REFERENCE.length).toBeGreaterThanOrEqual(3);
+    for (const prob of STARTER_PROBLEMS_REFERENCE) {
+      expect(prob.slug.length).toBeGreaterThan(2);
+      expect(prob.examples.length).toBeGreaterThan(0);
+      expect(prob.supportedLanguages.length).toBeGreaterThan(0);
+    }
   });
 });

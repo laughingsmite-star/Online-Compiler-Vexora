@@ -136,4 +136,51 @@ describe('Cloudflare Worker API Gateway', () => {
     );
     expect(res401.status).toBe(401);
   });
+
+  it('enforces auth and backend config on /api/judge and multiplayer room endpoints', async () => {
+    const app = createApiApp();
+
+    const judge503 = await app.request(
+      '/api/judge',
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ problemId: 'p1', language: 'python', sourceCode: 'print(1)' }),
+      },
+      {}
+    );
+    expect(judge503.status).toBe(503);
+
+    const judge401 = await app.request(
+      '/api/judge',
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ problemId: 'p1', language: 'python', sourceCode: 'print(1)' }),
+      },
+      { SUPABASE_URL: 'https://example.supabase.co', SUPABASE_SERVICE_ROLE_KEY: 'srv' }
+    );
+    expect(judge401.status).toBe(401);
+
+    const room503 = await app.request('/api/rooms', { method: 'POST', body: '{}' }, {});
+    expect(room503.status).toBe(503);
+
+    const join401 = await app.request(
+      '/api/rooms/join',
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ code: 'ABCD1234' }),
+      },
+      { SUPABASE_URL: 'https://example.supabase.co', SUPABASE_SERVICE_ROLE_KEY: 'srv' }
+    );
+    expect(join401.status).toBe(401);
+
+    const start401 = await app.request(
+      '/api/rooms/room-1/start',
+      { method: 'POST' },
+      { SUPABASE_URL: 'https://example.supabase.co', SUPABASE_SERVICE_ROLE_KEY: 'srv' }
+    );
+    expect(start401.status).toBe(401);
+  });
 });

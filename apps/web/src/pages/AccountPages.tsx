@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import {
   Bell,
   FolderGit2,
@@ -7,10 +7,8 @@ import {
   LayoutDashboard,
   Lock,
   Settings,
-  Swords,
   UploadCloud,
   User,
-  Users,
 } from 'lucide-react';
 import {
   calculateLevelFromXp,
@@ -448,48 +446,113 @@ export function ProjectsPage() {
   );
 }
 
-export function FriendsPage() {
-  return (
-    <AuthGateCard
-      title="Friends & Group Streaks"
-      description="Manage friend requests, online presence, shared streak groups, user blocking, and abuse reporting."
-      icon={Users}
-      phaseNote="Multiplayer Route (Phase 7)"
-    />
-  );
-}
-
-export function RoomsPage() {
-  return (
-    <AuthGateCard
-      title="Multiplayer Coding Rooms"
-      description="Create private chess-style coding rooms, share 8-character invite codes, configure match modes, and race friends."
-      icon={Swords}
-      phaseNote="Multiplayer Route (Phase 7)"
-    />
-  );
-}
-
-export function ActiveRoomPage() {
-  const { roomId } = useParams();
-  return (
-    <AuthGateCard
-      title={`Coding Room: ${roomId ?? 'Lobby'}`}
-      description="Synchronized countdown timer, independent participant editors, live submission status, and server-verified standings."
-      icon={Swords}
-      phaseNote="Realtime Match Room (Phase 7)"
-    />
-  );
+interface SubmissionHistoryRow {
+  id: string;
+  language: string;
+  verdict: string;
+  passed_count: number;
+  total_count: number;
+  runtime_ms: number | null;
+  created_at: string;
 }
 
 export function MatchesPage() {
+  const { user, profile } = useAuth();
+  const [submissions, setSubmissions] = useState<SubmissionHistoryRow[]>([]);
+  const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    const supabase = getSupabaseClient();
+    if (!supabase || !user) return;
+    setLoading(true);
+    let cancelled = false;
+    void (async () => {
+      const { data } = await supabase
+        .from('submissions')
+        .select('id, language, verdict, passed_count, total_count, runtime_ms, created_at')
+        .eq('user_id', user.id)
+        .order('created_at', { ascending: false })
+        .limit(30);
+      if (!cancelled) {
+        setSubmissions((data as SubmissionHistoryRow[] | null) ?? []);
+        setLoading(false);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [user]);
+
+  if (!user || !profile) {
+    return (
+      <AuthGateCard
+        title="Competition & Match History"
+        description="Sign in to view your server-verified submissions, multiplayer duel verdicts, and Elo rating."
+        icon={History}
+        phaseNote="Competitive History"
+      />
+    );
+  }
+
   return (
-    <AuthGateCard
-      title="Competition & Match History"
-      description="Review past 1v1 duels, tournament placements, verdicts, and Elo rating deltas."
-      icon={History}
-      phaseNote="Authenticated Route (Phase 6–7)"
-    />
+    <div className="max-w-4xl mx-auto px-4 sm:px-6 py-10 space-y-6">
+      <PageMeta title="Match & Submission History — VEXORA" description="Review your server-verified submissions and competitive rating." />
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <Badge tone="violet">Verified History</Badge>
+          <h1 className="text-2xl font-bold mt-2 mb-1" style={{ fontFamily: 'var(--vx-font-display)' }}>
+            Submissions &amp; Matches
+          </h1>
+          <p className="text-xs text-[var(--vx-text-muted)] m-0">
+            Current Rating: <span className="font-mono text-[var(--vx-cyan)]">{profile.competitive_rating} Elo</span>
+          </p>
+        </div>
+        <Link to="/problems" className="text-xs text-[var(--vx-violet)] hover:underline no-underline">
+          Solve Problems →
+        </Link>
+      </div>
+
+      <Panel className="overflow-hidden">
+        {loading ? (
+          <div className="p-6 text-sm text-[var(--vx-text-muted)]">Loading submissions…</div>
+        ) : submissions.length === 0 ? (
+          <div className="p-6 text-sm text-[var(--vx-text-muted)]">
+            No server-judged submissions recorded yet. Open <Link to="/problems" className="text-[var(--vx-cyan)] underline">/problems</Link> or <Link to="/rooms" className="text-[var(--vx-cyan)] underline">/rooms</Link> to submit.
+          </div>
+        ) : (
+          <table className="w-full text-left text-xs border-collapse">
+            <thead>
+              <tr className="border-b border-[var(--vx-border)] text-[var(--vx-text-muted)] text-[10px] uppercase">
+                <th className="py-2.5 px-4">Verdict</th>
+                <th className="py-2.5 px-4">Language</th>
+                <th className="py-2.5 px-4">Cases</th>
+                <th className="py-2.5 px-4">Runtime</th>
+                <th className="py-2.5 px-4">Time</th>
+              </tr>
+            </thead>
+            <tbody>
+              {submissions.map((s) => (
+                <tr key={s.id} className="border-b border-[var(--vx-border)] last:border-b-0">
+                  <td className="py-2.5 px-4">
+                    <Badge tone={s.verdict === 'accepted' ? 'green' : 'amber'}>{s.verdict}</Badge>
+                  </td>
+                  <td className="py-2.5 px-4 font-mono">{s.language}</td>
+                  <td className="py-2.5 px-4 font-mono">
+                    {s.passed_count}/{s.total_count}
+                  </td>
+                  <td className="py-2.5 px-4 font-mono text-[var(--vx-text-muted)]">
+                    {s.runtime_ms != null ? `${s.runtime_ms} ms` : '—'}
+                  </td>
+                  <td className="py-2.5 px-4 text-[var(--vx-text-muted)]">
+                    {new Date(s.created_at).toLocaleString()}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </Panel>
+    </div>
   );
 }
 

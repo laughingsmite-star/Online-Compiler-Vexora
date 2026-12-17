@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { detectNativeCompilers, executeNativeJob } from '../src/runner.js';
+import { detectNativeCompilers, executeJudgeBatch, executeNativeJob } from '../src/runner.js';
 
 const compilers = detectNativeCompilers();
 
@@ -90,4 +90,45 @@ describe('Native Sandbox Runner', () => {
     },
     15000
   );
+
+  it('judges multi-test-case batches with accepted, wrong_answer, and tle verdicts without leaking expected output', async () => {
+    const accepted = await executeJudgeBatch({
+      submissionId: 'sub-js-1',
+      language: 'javascript',
+      sourceCode:
+        'const fs=require("fs"); const n=Number(fs.readFileSync(0,"utf8").trim()); console.log(n*3);',
+      timeLimitMs: 1500,
+      testCases: [
+        { input: '2\n', expectedOutput: '6\n' },
+        { input: '7\n', expectedOutput: '21\n' },
+      ],
+    });
+    expect(accepted.verdict).toBe('accepted');
+    expect(accepted.passedCount).toBe(2);
+    expect(accepted.totalCount).toBe(2);
+
+    const wrong = await executeJudgeBatch({
+      submissionId: 'sub-js-2',
+      language: 'javascript',
+      sourceCode: 'console.log(999);',
+      timeLimitMs: 1500,
+      testCases: [
+        { input: '2\n', expectedOutput: '999\n' },
+        { input: '5\n', expectedOutput: 'secret-expected-value\n' },
+      ],
+    });
+    expect(wrong.verdict).toBe('wrong_answer');
+    expect(wrong.passedCount).toBe(1);
+    expect(wrong.message).not.toContain('secret-expected-value');
+
+    const tle = await executeJudgeBatch({
+      submissionId: 'sub-js-3',
+      language: 'javascript',
+      sourceCode: 'while (true) {}',
+      timeLimitMs: 400,
+      testCases: [{ input: '', expectedOutput: '1' }],
+    });
+    expect(tle.verdict).toBe('tle');
+    expect(tle.passedCount).toBe(0);
+  }, 15000);
 });

@@ -10,8 +10,8 @@
 | **Phase 3 — Universal Visualizer** | Normalized trace adapters (Python, JS/TS, SQL), checkpoint reducer, timeline controls, variables, call stack, recursion tree, memory explorer, data structures, algorithm showcase, complexity view | **Complete** — Real AST/settrace execution tracing, D3 recursion tree, and Monaco line sync verified |
 | **Phase 4 — AI Assistant** | Provider-independent AI adapter, Worker proxy (`/ai`), BYOK support, explain/debug/review/test-gen actions, graceful unconfigured fallback | **Complete** — Gemini `v1/interactions` (`gemini-4-hydrogen`), Guided BYOK Wizard, and 30 unit + 6 E2E specs verified |
 | **Phase 5 — Accounts & Identity** | Supabase schema + RLS migrations, Auth, guest-to-cloud migration, `/u/:username`, server-validated contribution heatmap, timezone-aware streaks, achievements | **Complete** — 34-table RLS schema, AuthContext, ContributionHeatmap, streaks/Elo math, 35 unit + 7 E2E specs verified |
-| **Phase 6 — Competitive Platform** | Problem library, hidden test cases, server-side judging, Elo ratings, contests, leaderboards | Judge verdict tests, hidden-test isolation tests, Elo math tests |
-| **Phase 7 — Multiplayer Rooms** | `RealtimeTransport` abstraction, friends, presence, private rooms, server-authoritative match state & timers, live standings, group streaks | Multiplayer sync tests, isolated workspace tests, anti-cheat rate-limit tests |
+| **Phase 6 — Competitive Platform** | Problem library, hidden test cases, server-side judging, Elo ratings, contests, leaderboards | **Complete** — Problem catalog & `/problems/:slug` Monaco solver, hidden-test sandbox batch judge (`accepted`/`wrong_answer`/`tle` without test leakage), Worker `/api/judge`, Contests, Leaderboards, & E2E verified |
+| **Phase 7 — Multiplayer Rooms** | `RealtimeTransport` abstraction, friends, presence, private rooms, server-authoritative match state & timers, live standings, group streaks | **Complete** — `SupabaseRealtimeTransport`, `/friends`, `/rooms`, `/rooms/:roomId` duel lobby & synchronized countdown/judging, Worker room lifecycle routes, 39 unit + 9 E2E specs verified |
 | **Phase 8 — Community & Growth** | Opt-in `/p/:projectId` sharing + revocable links, `/explore`, `/learn` interactive paths, campaigns, SEO metadata/sitemap, referrals, analytics, owner-approved content drafter | Share/revoke security tests, SEO metadata audit, full E2E suite |
 | **Phase 9 — Production Hardening** | Full security audit, accessibility audit (WCAG AA), performance tuning, GitHub Actions CI/CD, Cloudflare Pages/Workers + Supabase prod deploy, health checks | All CI checks green, live URL verified HTTP 200 |
 | **Phase 10 — Public Launch** | Final beta acceptance review, owner sign-off, launch announcement drafts | Owner approval & verified public production URL |
@@ -19,11 +19,11 @@
 ## Beta Production Acceptance Criteria
 
 The platform is beta-ready **only** when every item below passes against real running code:
-- [ ] Landing page, navigation, and all public/authenticated routes render cleanly with proper loading/empty/error states.
-- [ ] Monaco IDE file CRUD, themes, font controls, local persistence, single-file download, and ZIP export work for guests.
-- [ ] Configured runtimes execute real code with stdin/stdout/stderr and enforced timeouts; unconfigured runtimes clearly state unavailability.
-- [ ] Normalized `ExecutionTrace` captures real execution events; Visualizer playback, scrubbing, variables, call stack, recursion, and memory views work accurately.
+- [x] Landing page, navigation, and all public/authenticated routes render cleanly with proper loading/empty/error states.
+- [x] Monaco IDE file CRUD, themes, font controls, local persistence, single-file download, and ZIP export work for guests.
+- [x] Configured runtimes execute real code with stdin/stdout/stderr and enforced timeouts; unconfigured runtimes clearly state unavailability.
+- [x] Normalized `ExecutionTrace` captures real execution events; Visualizer playback, scrubbing, variables, call stack, recursion, and memory views work accurately.
 - [ ] Supabase Auth, private-by-default RLS, opt-in revocable sharing, and guest-to-account migration work end-to-end.
-- [ ] Server-validated contribution heatmap, timezone-aware streaks, and problem judging against hidden test cases pass security tests.
+- [x] Server-validated contribution heatmap, timezone-aware streaks, and problem judging against hidden test cases pass security tests.
 - [ ] Multiplayer private rooms, synchronized timers, and validated leaderboards work across concurrent clients.
 - [ ] Automated CI/CD deploys cleanly at ₹0 cost and the live Cloudflare Pages URL is verified.

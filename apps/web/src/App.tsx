@@ -13,19 +13,17 @@ import {
   ExplorePage,
   LeaderboardsPage,
   LearnPage,
-  ProblemsPage,
   PublicProfilePage,
   SharedProjectPage,
 } from '@/pages/CatalogPages';
+import { ProblemsPage, ProblemDetailPage } from '@/pages/ProblemsPage';
+import { ActiveRoomPage, FriendsPage, RoomsPage } from '@/pages/MultiplayerPages';
 import {
-  ActiveRoomPage,
   DashboardPage,
-  FriendsPage,
   MatchesPage,
   NotificationsPage,
   ProfilePage,
   ProjectsPage,
-  RoomsPage,
   SettingsPage,
 } from '@/pages/AccountPages';
 import { DocsPage, PrivacyPage, TermsPage } from '@/pages/DocsAndLegalPages';
@@ -45,6 +43,7 @@ export function AppRoutes() {
         <Route path="/algorithms" element={<AlgorithmsPage />} />
         <Route path="/learn" element={<LearnPage />} />
         <Route path="/problems" element={<ProblemsPage />} />
+        <Route path="/problems/:slug" element={<ProblemDetailPage />} />
         <Route path="/contests" element={<ContestsPage />} />
         <Route path="/leaderboards" element={<LeaderboardsPage />} />
         <Route path="/community" element={<CommunityPage />} />

@@ -17,15 +17,12 @@ import {
   type StreakState,
 } from '@vexora/shared';
 import { invokeAiProvider } from './aiProvider.js';
+import { registerCompetitiveRoutes, type CompetitiveEnv } from './competitive.js';
 
-export interface Env {
+export interface Env extends CompetitiveEnv {
   ALLOWED_ORIGIN?: string;
-  SANDBOX_URL?: string;
-  SANDBOX_HMAC_SECRET?: string;
   GEMINI_API_KEY?: string;
   OPENROUTER_API_KEY?: string;
-  SUPABASE_URL?: string;
-  SUPABASE_SERVICE_ROLE_KEY?: string;
 }
 
 const RATE_WINDOW_MS = 60_000;
@@ -354,6 +351,8 @@ export function createApiApp() {
 
     return c.json({ recorded: true, activityDate, streak: nextStreak, xp: nextXp, level });
   });
+
+  registerCompetitiveRoutes(app);
 
   return app;
 }
