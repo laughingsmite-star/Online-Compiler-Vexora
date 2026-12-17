@@ -5,6 +5,8 @@ build/
 .env
 .env.*
 !.env.example
+.dev.vars
+supabase/.temp/
 coverage/
 playwright-report/
 test-results/
