@@ -1,14 +1,20 @@
 import { Hono } from 'hono';
 import { cors } from 'hono/cors';
+import { createClient } from '@supabase/supabase-js';
 import {
+  calculateLevelFromXp,
+  computeStreakUpdate,
+  getLocalDateInTimezone,
   validateAiRequest,
   validateExecutionRequest,
   type AiProviderId,
   type AiRequest,
   type AiResponse,
+  type ContributionCategory,
   type ExecutionRequest,
   type ExecutionResult,
   type SandboxHealthStatus,
+  type StreakState,
 } from '@vexora/shared';
 import { invokeAiProvider } from './aiProvider.js';
 
@@ -18,6 +24,8 @@ export interface Env {
   SANDBOX_HMAC_SECRET?: string;
   GEMINI_API_KEY?: string;
   OPENROUTER_API_KEY?: string;
+  SUPABASE_URL?: string;
+  SUPABASE_SERVICE_ROLE_KEY?: string;
 }
 
 const RATE_WINDOW_MS = 60_000;
@@ -242,6 +250,109 @@ export function createApiApp() {
     });
 
     return c.json(result, result.available ? 200 : 502);
+  });
+
+  app.post('/api/contributions', async (c) => {
+    const supabaseUrl = c.env?.SUPABASE_URL;
+    const serviceKey = c.env?.SUPABASE_SERVICE_ROLE_KEY;
+    if (!supabaseUrl || !serviceKey) {
+      return c.json(
+        { recorded: false, reason: 'Supabase backend is not configured on this API deployment.' },
+        503
+      );
+    }
+
+    const authHeader = c.req.header('authorization') ?? '';
+    const token = authHeader.replace(/^Bearer\s+/i, '').trim();
+    if (!token) {
+      return c.json({ error: 'Authentication required.' }, 401);
+    }
+
+    const admin = createClient(supabaseUrl, serviceKey, {
+      auth: { persistSession: false, autoRefreshToken: false },
+    });
+    const { data: userData, error: authErr } = await admin.auth.getUser(token);
+    if (authErr || !userData.user) {
+      return c.json({ error: 'Invalid or expired session token.' }, 401);
+    }
+
+    const body = (await c.req.json().catch(() => null)) as {
+      category?: ContributionCategory;
+      sourceRef?: string;
+    } | null;
+
+    const allowedCategories = new Set<ContributionCategory>([
+      'submission',
+      'lesson',
+      'challenge',
+      'project_update',
+      'visualization',
+      'match',
+    ]);
+
+    if (!body?.category || !allowedCategories.has(body.category) || !body.sourceRef?.trim()) {
+      return c.json({ error: 'Valid category and sourceRef are required.' }, 400);
+    }
+
+    const userId = userData.user.id;
+    const { data: prefs } = await admin
+      .from('user_preferences')
+      .select('timezone')
+      .eq('user_id', userId)
+      .maybeSingle();
+
+    const timezone = (prefs?.timezone as string | undefined) || 'UTC';
+    const activityDate = getLocalDateInTimezone(Date.now(), timezone);
+    const points = body.category === 'submission' || body.category === 'match' ? 3 : 1;
+
+    const { error: insertErr } = await admin.from('contributions').insert({
+      user_id: userId,
+      activity_date: activityDate,
+      category: body.category,
+      source_ref: body.sourceRef.trim().slice(0, 120),
+      points,
+    });
+
+    if (insertErr) {
+      // Unique constraint (user_id, category, source_ref) prevents duplicate contribution farming
+      return c.json({ recorded: false, duplicate: true, activityDate }, 200);
+    }
+
+    const { data: streakRow } = await admin
+      .from('streaks')
+      .select('*')
+      .eq('user_id', userId)
+      .maybeSingle();
+
+    const prevStreak: StreakState = {
+      currentStreak: (streakRow?.current_streak as number | undefined) ?? 0,
+      longestStreak: (streakRow?.longest_streak as number | undefined) ?? 0,
+      lastActiveDate: (streakRow?.last_active_date as string | null | undefined) ?? null,
+      timezone,
+      freezeTokens: (streakRow?.freeze_tokens as number | undefined) ?? 1,
+    };
+
+    const nextStreak = computeStreakUpdate(prevStreak, activityDate);
+    await admin.from('streaks').upsert({
+      user_id: userId,
+      current_streak: nextStreak.currentStreak,
+      longest_streak: nextStreak.longestStreak,
+      last_active_date: nextStreak.lastActiveDate,
+      timezone,
+      freeze_tokens: nextStreak.freezeTokens,
+      updated_at: new Date().toISOString(),
+    });
+
+    const { data: prof } = await admin
+      .from('profiles')
+      .select('xp')
+      .eq('id', userId)
+      .maybeSingle();
+    const nextXp = ((prof?.xp as number | undefined) ?? 0) + points * 10;
+    const { level } = calculateLevelFromXp(nextXp);
+    await admin.from('profiles').update({ xp: nextXp, level }).eq('id', userId);
+
+    return c.json({ recorded: true, activityDate, streak: nextStreak, xp: nextXp, level });
   });
 
   return app;

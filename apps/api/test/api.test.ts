@@ -111,4 +111,29 @@ describe('Cloudflare Worker API Gateway', () => {
     expect(capturedBody.model).toBe('gemini-4-hydrogen');
     expect(capturedBody.store).toBe(false);
   });
+
+  it('rejects unauthenticated or unconfigured contribution writes', async () => {
+    const app = createApiApp();
+    const res503 = await app.request(
+      '/api/contributions',
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ category: 'submission', sourceRef: 'p1' }),
+      },
+      {}
+    );
+    expect(res503.status).toBe(503);
+
+    const res401 = await app.request(
+      '/api/contributions',
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ category: 'submission', sourceRef: 'p1' }),
+      },
+      { SUPABASE_URL: 'https://example.supabase.co', SUPABASE_SERVICE_ROLE_KEY: 'srv' }
+    );
+    expect(res401.status).toBe(401);
+  });
 });

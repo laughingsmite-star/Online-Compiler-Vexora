@@ -3,6 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { Eye, GitBranch, Layers, MemoryStick, Play, Workflow } from 'lucide-react';
 import { validateExecutionTrace, type ExecutionTrace, type LanguageId } from '@vexora/shared';
 import { executeCode } from '@/lib/execution/executionManager';
+import { recordGuestContribution } from '@/lib/guestActivity';
 import { ALGORITHM_PRESETS } from '@/lib/visualizer/algorithmPresets';
 import { extractControlFlowSummary } from '@/lib/visualizer/controlFlow';
 import { buildTraceTimeline, getFrameStateAt } from '@/lib/visualizer/traceReducer';
@@ -74,6 +75,7 @@ export function VisualizerPage() {
       }
       setTrace(res.trace);
       setStepIndex(0);
+      recordGuestContribution('visualization', `viz:${targetLang}:${targetCode.length}`, 1);
     } else {
       setErrorMsg(res.stderr || res.compileOutput || res.unavailableReason || 'No trace generated.');
     }

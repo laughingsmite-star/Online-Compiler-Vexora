@@ -1,7 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import {
   ALL_LANGUAGES,
+  buildContributionCalendar,
+  calculateEloUpdate,
+  calculateLevelFromXp,
+  computeStreakUpdate,
   detectLanguageFromFilename,
+  getLocalDateInTimezone,
   sanitizeArchivePath,
   truncateOutputText,
   validateExecutionRequest,
@@ -144,5 +149,60 @@ describe('validateExecutionRequest & truncateOutputText', () => {
     const out = truncateOutputText('a'.repeat(100), 20);
     expect(out.truncated).toBe(true);
     expect(out.text).toContain('output truncated at 20 bytes');
+  });
+});
+
+describe('Streaks, Contribution Heatmap, XP & Elo', () => {
+  it('computes timezone-aware calendar dates and streak freeze mechanics', () => {
+    // 2026-06-01T20:00:00Z is 2026-06-02 in Asia/Kolkata (+05:30)
+    const ts = Date.parse('2026-06-01T20:00:00Z');
+    expect(getLocalDateInTimezone(ts, 'UTC')).toBe('2026-06-01');
+    expect(getLocalDateInTimezone(ts, 'Asia/Kolkata')).toBe('2026-06-02');
+
+    let streak = {
+      currentStreak: 0,
+      longestStreak: 0,
+      lastActiveDate: null as string | null,
+      timezone: 'UTC',
+      freezeTokens: 1,
+    };
+    streak = computeStreakUpdate(streak, '2026-06-01');
+    expect(streak.currentStreak).toBe(1);
+    streak = computeStreakUpdate(streak, '2026-06-01'); // Same day idempotent
+    expect(streak.currentStreak).toBe(1);
+    streak = computeStreakUpdate(streak, '2026-06-02');
+    expect(streak.currentStreak).toBe(2);
+    // Skip 2026-06-03 (gap=2), consumes 1 freeze token
+    streak = computeStreakUpdate(streak, '2026-06-04');
+    expect(streak.currentStreak).toBe(3);
+    expect(streak.freezeTokens).toBe(0);
+    // Skip 2 days without freeze token -> resets to 1, longestStreak remains 3
+    streak = computeStreakUpdate(streak, '2026-06-07');
+    expect(streak.currentStreak).toBe(1);
+    expect(streak.longestStreak).toBe(3);
+  });
+
+  it('builds annual contribution calendar and calculates XP levels & Elo deltas', () => {
+    const cal = buildContributionCalendar(
+      [
+        { date: '2026-01-05', category: 'submission', points: 6 },
+        { date: '2026-01-05', category: 'visualization', points: 4 },
+        { date: '2026-02-10', category: 'lesson', points: 2 },
+      ],
+      2026,
+      '2026-01-10'
+    );
+    expect(cal.days.length).toBe(365);
+    expect(cal.totalContributions).toBe(12);
+    expect(cal.activeDays).toBe(2);
+    expect(cal.personalBestDay).toEqual({ date: '2026-01-05', count: 10 });
+    expect(cal.weeklyTotal).toBe(10);
+
+    expect(calculateLevelFromXp(0).level).toBe(1);
+    expect(calculateLevelFromXp(200).level).toBe(3);
+
+    const elo = calculateEloUpdate({ ratingA: 1200, ratingB: 1400, scoreA: 1 });
+    expect(elo.deltaA).toBeGreaterThan(0);
+    expect(elo.deltaB).toBeLessThan(0);
   });
 });

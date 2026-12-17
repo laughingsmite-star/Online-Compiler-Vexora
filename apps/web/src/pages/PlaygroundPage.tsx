@@ -45,6 +45,7 @@ import {
   HAS_CONFIGURED_API,
 } from '@/lib/execution/executionManager';
 import { buildSandboxedHtmlPreview } from '@/lib/execution/htmlPreview';
+import { recordGuestContribution } from '@/lib/guestActivity';
 import { buildTraceTimeline, getFrameStateAt } from '@/lib/visualizer/traceReducer';
 import { TimelineControls } from '@/components/visualizer/TimelineControls';
 import {
@@ -451,9 +452,13 @@ export function PlaygroundPage() {
         setTraceStep(0);
         setShowRight(true);
         setRightTab('visualizer');
+        recordGuestContribution('visualization', `trace:${activeFile.path}:${activeFile.content?.length ?? 0}`, 1);
       }
     } else if (mode === 'run') {
       setTrace(null);
+      if (result.status === 'ok') {
+        recordGuestContribution('project_update', `run:${activeFile.path}:${activeFile.content?.length ?? 0}`, 1);
+      }
     }
 
     if (result.status === 'ok') {

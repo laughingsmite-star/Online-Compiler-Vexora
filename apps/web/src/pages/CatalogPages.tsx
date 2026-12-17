@@ -1,8 +1,12 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { BookOpen, Compass, Flame, Globe, Search, Shield, Trophy, Users } from 'lucide-react';
+import type { ContributionCategory, ContributionRecord, StreakState } from '@vexora/shared';
 import { Badge, Panel } from '@/components/ui/Primitives';
 import { PageMeta } from '@/components/seo/PageMeta';
+import { getSupabaseClient, isSupabaseConfigured } from '@/lib/supabase/supabaseClient';
+import { ContributionHeatmap } from '@/components/profile/ContributionHeatmap';
+import type { UserProfile } from '@/context/AuthContext';
 
 const ALGORITHM_CATALOG = [
   { id: 'bubble-sort', name: 'Bubble Sort', category: 'Sorting', complexity: 'O(n²)', space: 'O(1)' },
@@ -174,15 +178,131 @@ export function ExplorePage() {
 
 export function PublicProfilePage() {
   const { username } = useParams();
+  const [profile, setProfile] = useState<UserProfile | null>(null);
+  const [records, setRecords] = useState<ContributionRecord[]>([]);
+  const [streak, setStreak] = useState<StreakState>({
+    currentStreak: 0,
+    longestStreak: 0,
+    lastActiveDate: null,
+    timezone: 'UTC',
+    freezeTokens: 0,
+  });
+  const [loading, setLoading] = useState(isSupabaseConfigured);
+
+  useEffect(() => {
+    const supabase = getSupabaseClient();
+    if (!supabase || !username) {
+      setLoading(false);
+      return;
+    }
+    let active = true;
+    supabase
+      .from('profiles')
+      .select('*')
+      .ilike('username', username)
+      .eq('is_public', true)
+      .maybeSingle()
+      .then(async ({ data }) => {
+        if (!active) return;
+        if (data) {
+          const prof = data as UserProfile;
+          setProfile(prof);
+          if (prof.privacy_settings?.showHeatmap !== false) {
+            const { data: contribRows } = await supabase
+              .from('contributions')
+              .select('activity_date, category, points')
+              .eq('user_id', prof.id);
+            if (active && contribRows) {
+              setRecords(
+                contribRows.map((r) => ({
+                  date: String(r.activity_date),
+                  category: r.category as ContributionCategory,
+                  points: Number(r.points ?? 1),
+                }))
+              );
+            }
+            const { data: streakRow } = await supabase
+              .from('streaks')
+              .select('*')
+              .eq('user_id', prof.id)
+              .maybeSingle();
+            if (active && streakRow) {
+              setStreak({
+                currentStreak: Number(streakRow.current_streak ?? 0),
+                longestStreak: Number(streakRow.longest_streak ?? 0),
+                lastActiveDate: (streakRow.last_active_date as string | null) ?? null,
+                timezone: String(streakRow.timezone ?? 'UTC'),
+                freezeTokens: Number(streakRow.freeze_tokens ?? 0),
+              });
+            }
+          }
+        }
+        setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [username]);
+
+  if (!isSupabaseConfigured) {
+    return (
+      <EmptyBackendState
+        badge="Public Developer Profile"
+        title={`Profile: @${username ?? 'unknown'}`}
+        description="Public developer profiles, contribution heatmaps, badges, and competitive ratings resolve from Supabase once configured."
+        icon={Globe}
+        actionLabel="Back to Home"
+        actionTo="/"
+      />
+    );
+  }
+
+  if (loading) {
+    return (
+      <div className="max-w-4xl mx-auto px-4 sm:px-6 py-12">
+        <Panel className="p-6 text-sm text-[var(--vx-text-muted)]">Loading profile...</Panel>
+      </div>
+    );
+  }
+
+  if (!profile) {
+    return (
+      <EmptyBackendState
+        badge="Profile Unavailable"
+        title={`@${username ?? 'unknown'} not found`}
+        description="This developer profile does not exist or is set to private."
+        icon={Globe}
+        actionLabel="Explore Community"
+        actionTo="/explore"
+      />
+    );
+  }
+
   return (
-    <EmptyBackendState
-      badge="Public Developer Profile"
-      title={`Profile: @${username ?? 'unknown'}`}
-      description="Public developer profiles, contribution heatmaps, badges, and competitive ratings resolve from Supabase in Phase 5."
-      icon={Globe}
-      actionLabel="Back to Home"
-      actionTo="/"
-    />
+    <div className="max-w-4xl mx-auto px-4 sm:px-6 py-12 space-y-6">
+      <PageMeta title={`@${profile.username} — VEXORA`} description={profile.bio || `Public VEXORA profile for @${profile.username}`} />
+      <Panel className="p-6 space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h1 className="text-2xl font-bold m-0" style={{ fontFamily: 'var(--vx-font-display)' }}>
+              {profile.display_name || `@${profile.username}`}
+            </h1>
+            <div className="text-xs font-mono text-[var(--vx-text-muted)]">@{profile.username}</div>
+          </div>
+          <div className="flex gap-2">
+            <Badge tone="violet">Level {profile.level}</Badge>
+            {profile.privacy_settings?.showRating !== false && (
+              <Badge tone="cyan">Rating {profile.competitive_rating}</Badge>
+            )}
+          </div>
+        </div>
+        {profile.bio && <p className="text-sm text-[var(--vx-text-muted)] m-0">{profile.bio}</p>}
+      </Panel>
+
+      {profile.privacy_settings?.showHeatmap !== false && (
+        <ContributionHeatmap records={records} streak={streak} title="Public Contributions" />
+      )}
+    </div>
   );
 }
 

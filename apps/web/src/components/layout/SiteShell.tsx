@@ -14,6 +14,8 @@ import {
   Terminal,
 } from 'lucide-react';
 import { useTheme } from '@/context/ThemeContext';
+import { useAuth } from '@/context/AuthContext';
+import { AuthModal } from '@/components/auth/AuthModal';
 import { Button } from '@/components/ui/Primitives';
 import { cn } from '@/lib/cn';
 
@@ -29,7 +31,9 @@ const PRIMARY_LINKS = [
 
 export function SiteShell({ fullBleed = false }: { fullBleed?: boolean }) {
   const { resolvedTheme, toggleTheme } = useTheme();
+  const { user, profile, signOut } = useAuth();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [authModalOpen, setAuthModalOpen] = useState(false);
   const location = useLocation();
 
   return (
@@ -97,8 +101,18 @@ export function SiteShell({ fullBleed = false }: { fullBleed?: boolean }) {
               to="/dashboard"
               className="hidden sm:inline-flex items-center px-3 py-1.5 text-sm font-medium rounded-[var(--vx-radius-md)] border border-[var(--vx-border)] text-[var(--vx-text-muted)] hover:text-[var(--vx-text)] hover:bg-[var(--vx-surface-2)] no-underline transition-colors"
             >
-              Workspace
+              {profile ? `@${profile.username}` : 'Dashboard'}
             </Link>
+
+            {user ? (
+              <Button size="sm" variant="ghost" onClick={() => void signOut()}>
+                Sign Out
+              </Button>
+            ) : (
+              <Button size="sm" variant="secondary" onClick={() => setAuthModalOpen(true)}>
+                Sign In
+              </Button>
+            )}
 
             {location.pathname !== '/playground' && (
               <Link
@@ -227,6 +241,7 @@ export function SiteShell({ fullBleed = false }: { fullBleed?: boolean }) {
           </div>
         </footer>
       )}
+      <AuthModal open={authModalOpen} onClose={() => setAuthModalOpen(false)} />
     </div>
   );
 }

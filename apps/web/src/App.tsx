@@ -1,6 +1,7 @@
 import React from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { ThemeProvider } from '@/context/ThemeContext';
+import { AuthProvider } from '@/context/AuthContext';
 import { SiteShell } from '@/components/layout/SiteShell';
 import { LandingPage } from '@/pages/LandingPage';
 import { PlaygroundPage } from '@/pages/PlaygroundPage';
@@ -74,9 +75,11 @@ export function AppRoutes() {
 export function App() {
   return (
     <ThemeProvider>
-      <BrowserRouter>
-        <AppRoutes />
-      </BrowserRouter>
+      <AuthProvider>
+        <BrowserRouter>
+          <AppRoutes />
+        </BrowserRouter>
+      </AuthProvider>
     </ThemeProvider>
   );
 }
