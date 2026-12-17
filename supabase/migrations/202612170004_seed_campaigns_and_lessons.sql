@@ -20,7 +20,7 @@ values
   )
 on conflict (slug) do nothing;
 
-insert into public.lessons (path_id, slug, title, content_markdown, starter_code, language, order_index)
+insert into public.lessons (path_id, slug, title, content_md, starter_code, language, order_index)
 select lp.id, 'variables-and-loops', 'Variables & Accumulator Loops',
   'Observe how loop variables and accumulators evolve step by step in VEXORA.',
   E'nums = [3, 7, 2, 9]\ntotal = 0\nfor n in nums:\n    total += n\nprint("Sum =", total)',
@@ -29,7 +29,7 @@ from public.learning_paths lp
 where lp.slug = 'python-fundamentals'
 on conflict (path_id, slug) do nothing;
 
-insert into public.lessons (path_id, slug, title, content_markdown, starter_code, language, order_index)
+insert into public.lessons (path_id, slug, title, content_md, starter_code, language, order_index)
 select lp.id, 'binary-search-invariants', 'Binary Search Invariants',
   'Maintain closed search bounds [left, right] in O(log n) steps.',
   E'function binarySearch(arr, target) {\n  let left = 0, right = arr.length - 1;\n  while (left <= right) {\n    const mid = Math.floor((left + right) / 2);\n    if (arr[mid] === target) return mid;\n    if (arr[mid] < target) left = mid + 1;\n    else right = mid - 1;\n  }\n  return -1;\n}\nconsole.log(binarySearch([2, 5, 8, 12, 16, 23, 38], 23));',
