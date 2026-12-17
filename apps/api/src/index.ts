@@ -24,6 +24,7 @@ export interface Env extends CompetitiveEnv {
   ALLOWED_ORIGIN?: string;
   GEMINI_API_KEY?: string;
   OPENROUTER_API_KEY?: string;
+  ASSETS?: { fetch: (request: Request) => Promise<Response> };
 }
 
 const RATE_WINDOW_MS = 60_000;
@@ -358,6 +359,13 @@ export function createApiApp() {
 
   registerCompetitiveRoutes(app);
   registerCommunityRoutes(app);
+
+  app.all('*', async (c) => {
+    if (c.env?.ASSETS) {
+      return c.env.ASSETS.fetch(c.req.raw);
+    }
+    return c.notFound();
+  });
 
   return app;
 }

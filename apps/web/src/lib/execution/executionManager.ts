@@ -94,7 +94,10 @@ function runInTimeoutWorker(
   });
 }
 
-export const HAS_CONFIGURED_API = Boolean(API_BASE);
+export const HAS_CONFIGURED_API =
+  Boolean(API_BASE) ||
+  import.meta.env.VITE_SAME_ORIGIN_API === 'true' ||
+  (typeof window !== 'undefined' && window.location.hostname.endsWith('.workers.dev'));
 
 export async function checkSandboxHealth(): Promise<SandboxHealthStatus> {
   try {
