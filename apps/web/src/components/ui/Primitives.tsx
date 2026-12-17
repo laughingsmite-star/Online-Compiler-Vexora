@@ -150,9 +150,9 @@ export function ModalDialog({
     >
       <div className="p-5">
         <div className="flex items-center justify-between gap-4 pb-3 border-b border-[var(--vx-border)]">
-          <h1 id={titleId} className="text-base font-semibold text-[var(--vx-text)] m-0">
+          <h2 id={titleId} className="text-base font-semibold text-[var(--vx-text)] m-0">
             {title}
-          </h1>
+          </h2>
           <Button variant="ghost" size="sm" onClick={onClose} aria-label="Close dialog">
             Close
           </Button>

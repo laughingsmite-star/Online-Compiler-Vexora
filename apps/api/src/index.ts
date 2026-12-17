@@ -68,7 +68,10 @@ export function createApiApp() {
       allowMethods: ['GET', 'POST', 'OPTIONS'],
       allowHeaders: ['Content-Type', 'Authorization', 'x-ai-api-key'],
     });
-    return mw(c, next);
+    await mw(c, next);
+    c.header('X-Content-Type-Options', 'nosniff');
+    c.header('Referrer-Policy', 'strict-origin-when-cross-origin');
+    c.header('Cache-Control', 'no-store');
   });
 
   app.get('/api/health', async (c) => {

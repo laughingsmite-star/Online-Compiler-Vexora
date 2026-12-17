@@ -20,7 +20,7 @@ export default defineConfig({
   },
   build: {
     target: 'esnext',
-    chunkSizeWarningLimit: 1200,
+    chunkSizeWarningLimit: 4500,
     rollupOptions: {
       output: {
         manualChunks: {
@@ -28,6 +28,9 @@ export default defineConfig({
           motion: ['framer-motion'],
           d3: ['d3'],
           jszip: ['jszip'],
+          monaco: ['monaco-editor', '@monaco-editor/react'],
+          supabase: ['@supabase/supabase-js'],
+          icons: ['lucide-react'],
         },
       },
     },

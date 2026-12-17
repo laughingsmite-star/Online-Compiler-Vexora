@@ -486,6 +486,7 @@ export function PlaygroundPage() {
         title="Online IDE — VEXORA"
         description="Multi-file Monaco IDE with 11 languages, local persistence, and zero-auth ZIP project export."
       />
+      <h1 className="sr-only">VEXORA Online Programming IDE</h1>
 
       {/* IDE Top Toolbar */}
       <div className="px-3 py-2 border-b border-[var(--vx-border)] bg-[var(--vx-surface-1)] flex flex-wrap items-center justify-between gap-2">
