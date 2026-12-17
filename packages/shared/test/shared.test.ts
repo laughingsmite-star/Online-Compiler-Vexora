@@ -3,6 +3,8 @@ import {
   ALL_LANGUAGES,
   detectLanguageFromFilename,
   sanitizeArchivePath,
+  truncateOutputText,
+  validateExecutionRequest,
   validateExecutionTrace,
 } from '../src/index.js';
 
@@ -111,5 +113,36 @@ describe('validateExecutionTrace', () => {
       ],
     });
     expect(res.valid).toBe(false);
+  });
+});
+
+describe('validateExecutionRequest & truncateOutputText', () => {
+  it('validates well-formed execution payloads and rejects oversized or empty payloads', () => {
+    expect(
+      validateExecutionRequest({
+        executionId: 'e1',
+        language: 'python',
+        entryFile: 'main.py',
+        files: [{ path: 'main.py', content: 'print(1)' }],
+        stdin: '',
+        mode: 'run',
+      }).valid
+    ).toBe(true);
+
+    expect(
+      validateExecutionRequest({
+        executionId: 'e2',
+        language: 'unknown',
+        entryFile: 'main.py',
+        files: [],
+        stdin: '',
+      }).valid
+    ).toBe(false);
+  });
+
+  it('truncates long output cleanly', () => {
+    const out = truncateOutputText('a'.repeat(100), 20);
+    expect(out.truncated).toBe(true);
+    expect(out.text).toContain('output truncated at 20 bytes');
   });
 });

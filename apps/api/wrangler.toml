@@ -1,0 +1,7 @@
+name = "vexora-api"
+main = "src/index.ts"
+compatibility_date = "2025-04-01"
+
+[vars]
+ALLOWED_ORIGIN = "*"
+# Configure SANDBOX_URL and SANDBOX_HMAC_SECRET via wrangler secret or environment bindings

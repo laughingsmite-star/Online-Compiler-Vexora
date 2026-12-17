@@ -13,10 +13,12 @@
   "scripts": {
     "postinstall": "node scripts/ensure-rollup-wasm.mjs",
     "dev": "npm run dev --workspace=apps/web",
-    "build": "npm run build --workspace=packages/shared && npm run build --workspace=apps/web",
-    "typecheck": "npm run typecheck --workspace=packages/shared && npm run typecheck --workspace=apps/web",
+    "dev:sandbox": "npm run dev --workspace=apps/sandbox",
+    "dev:api": "npm run dev --workspace=apps/api",
+    "build": "npm run build --workspace=packages/shared && npm run build --workspace=apps/sandbox && npm run build --workspace=apps/web",
+    "typecheck": "npm run typecheck --workspace=packages/shared && npm run typecheck --workspace=apps/api && npm run typecheck --workspace=apps/sandbox && npm run typecheck --workspace=apps/web",
     "lint": "npm run lint --workspace=apps/web",
-    "test": "npm run test --workspace=packages/shared && npm run test --workspace=apps/web",
+    "test": "npm run test --workspace=packages/shared && npm run test --workspace=apps/api && npm run test --workspace=apps/sandbox && npm run test --workspace=apps/web",
     "test:e2e": "npm run test:e2e --workspace=apps/web"
   },
   "engines": {

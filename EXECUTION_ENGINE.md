@@ -102,5 +102,6 @@ export interface ExecutionResult {
   - `--network=none`, read-only rootfs, writable `/tmp` capped at e.g. 16 MB.
   - `ulimit` / cgroup caps: CPU time (`RLIMIT_CPU`), memory (`RLIMIT_AS`), max processes (`RLIMIT_NPROC` = 1 for C/C++), max output bytes (`64 KB`).
 - **Health & Fallback**:
-  - `GET /health` probed by Cloudflare Worker and cached briefly.
+  - `GET /health` probed by Cloudflare Worker (`apps/api`) and surfaced cleanly in the IDE Status console.
   - When `SANDBOX_URL` is unconfigured or unreachable, `/api/execute` returns `{ status: 'unavailable', reason: 'Native sandbox not configured' }`, and the IDE disables native Run buttons with a clear badge explaining why.
+  - **Windows Host Note**: On Windows machines with Smart App Control / WDAC enabled, freshly compiled unsigned `.exe` files in `%TEMP%` may be blocked by OS policy (`spawn UNKNOWN`); run `apps/sandbox` inside its Linux Docker container (`apps/sandbox/Dockerfile`) for full C/C++ native execution.

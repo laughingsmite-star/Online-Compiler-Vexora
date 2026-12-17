@@ -34,8 +34,16 @@ import {
   ALL_LANGUAGES,
   getLanguageDefinition,
   sanitizeArchivePath,
+  type ExecutionResult,
   type LanguageId,
+  type SandboxHealthStatus,
 } from '@vexora/shared';
+import {
+  checkSandboxHealth,
+  executeCode,
+  HAS_CONFIGURED_API,
+} from '@/lib/execution/executionManager';
+import { buildSandboxedHtmlPreview } from '@/lib/execution/htmlPreview';
 import {
   closeTab,
   createDefaultWorkspace,
@@ -68,7 +76,7 @@ import { cn } from '@/lib/cn';
 configureMonacoLocal();
 
 type BottomTab = 'stdin' | 'stdout' | 'stderr' | 'status';
-type RightTab = 'inspector' | 'stack' | 'visualizer' | 'ai';
+type RightTab = 'inspector' | 'stack' | 'visualizer' | 'preview' | 'ai';
 
 export function PlaygroundPage() {
   const { resolvedTheme } = useTheme();
@@ -100,6 +108,12 @@ export function PlaygroundPage() {
   const [statusMessage, setStatusMessage] = useState<string>('Workspace ready (local autosave active).');
   const [downloadMenuOpen, setDownloadMenuOpen] = useState(false);
 
+  // Execution state
+  const [isRunning, setIsRunning] = useState(false);
+  const [execResult, setExecResult] = useState<ExecutionResult | null>(null);
+  const [htmlPreviewDoc, setHtmlPreviewDoc] = useState<string | null>(null);
+  const [sandboxHealth, setSandboxHealth] = useState<SandboxHealthStatus | null>(null);
+
   // Modal dialogs
   const [modalMode, setModalMode] = useState<
     | null
@@ -122,6 +136,19 @@ export function PlaygroundPage() {
         setLoaded(true);
       }
     });
+    if (HAS_CONFIGURED_API) {
+      checkSandboxHealth().then((health) => {
+        if (active) setSandboxHealth(health);
+      });
+    } else {
+      setSandboxHealth({
+        online: false,
+        languages: [],
+        mode: 'unconfigured',
+        message: 'Native sandbox API not configured (set VITE_API_URL or run apps/api + apps/sandbox).',
+        checkedAt: Date.now(),
+      });
+    }
     return () => {
       active = false;
     };
@@ -293,6 +320,62 @@ export function PlaygroundPage() {
     editorRef.current?.getAction('editor.action.formatDocument')?.run();
   }
 
+  const canExecuteActive = useMemo(() => {
+    if (!activeFile) return false;
+    if (activeLangDef.capabilities.execute) return true;
+    if (
+      activeLangDef.capabilities.runtimeTarget === 'native-sandbox' &&
+      sandboxHealth?.online &&
+      sandboxHealth.languages.includes(activeLangDef.id)
+    ) {
+      return true;
+    }
+    return false;
+  }, [activeFile, activeLangDef, sandboxHealth]);
+
+  async function handleRun() {
+    if (!activeFile || !canExecuteActive || isRunning) return;
+    const files = workspace.nodes
+      .filter((n) => n.kind === 'file')
+      .map((n) => ({ path: n.path, content: n.content ?? '' }));
+
+    if (activeLangDef.capabilities.livePreview) {
+      const doc = buildSandboxedHtmlPreview(files, activeFile.path);
+      setHtmlPreviewDoc(doc);
+      setShowRight(true);
+      setRightTab('preview');
+      setStatusMessage(`Rendered sandboxed preview for ${activeFile.name}.`);
+      return;
+    }
+
+    setIsRunning(true);
+    setShowBottom(true);
+    setBottomTab('stdout');
+    setStatusMessage(`Running ${activeFile.name} (${activeLangDef.name})...`);
+
+    const result = await executeCode({
+      executionId: crypto.randomUUID?.() ?? `exec-${Date.now()}`,
+      language: activeLangDef.id,
+      files,
+      entryFile: activeFile.path,
+      stdin: stdinValue,
+      mode: 'run',
+    });
+
+    setExecResult(result);
+    setIsRunning(false);
+
+    if (result.status === 'ok') {
+      setStatusMessage(`Completed in ${result.durationMs} ms.`);
+      setBottomTab('stdout');
+    } else {
+      setStatusMessage(`Finished with status: ${result.status} (${result.durationMs} ms).`);
+      if (result.stderr || result.compileOutput) {
+        setBottomTab('stderr');
+      }
+    }
+  }
+
   const effectiveLeft = !distractionFree && showLeft;
   const effectiveRight = !distractionFree && showRight;
   const effectiveBottom = !distractionFree && showBottom;
@@ -378,27 +461,23 @@ export function PlaygroundPage() {
           <Button
             size="sm"
             variant="primary"
-            disabled={!activeLangDef.capabilities.execute}
+            disabled={!canExecuteActive || isRunning}
             title={
-              activeLangDef.capabilities.execute
-                ? 'Execution runtimes connect in Phase 2'
+              canExecuteActive
+                ? `Run ${activeLangDef.name}`
                 : activeLangDef.capabilities.unavailableReason ?? 'Runtime unavailable'
             }
-            onClick={() => {
-              setBottomTab('status');
-              setShowBottom(true);
-              setStatusMessage(
-                `Phase 1 IDE ready for ${activeLangDef.name}. Live ${activeLangDef.capabilities.runtimeTarget} execution connects in Phase 2.`
-              );
-            }}
+            onClick={() => void handleRun()}
           >
             <Play className="w-3.5 h-3.5" aria-hidden="true" />
             <span>
-              {activeLangDef.capabilities.execute
-                ? activeLangDef.capabilities.livePreview
-                  ? 'Preview (Phase 2)'
-                  : 'Run (Phase 2)'
-                : 'Runtime Unavailable'}
+              {isRunning
+                ? 'Running...'
+                : canExecuteActive
+                  ? activeLangDef.capabilities.livePreview
+                    ? 'Live Preview'
+                    : 'Run'
+                  : 'Runtime Unavailable'}
             </span>
           </Button>
         </div>
@@ -861,6 +940,19 @@ export function PlaygroundPage() {
                     ))}
                   </div>
                   <div className="flex items-center gap-2 text-[11px] text-[var(--vx-text-subtle)]">
+                    {execResult && (
+                      <Badge
+                        tone={
+                          execResult.status === 'ok'
+                            ? 'green'
+                            : execResult.status === 'unavailable'
+                              ? 'amber'
+                              : 'red'
+                        }
+                      >
+                        {execResult.status.toUpperCase()} • {execResult.durationMs} ms
+                      </Badge>
+                    )}
                     <Terminal className="w-3.5 h-3.5" aria-hidden="true" />
                     <span>Target: {activeLangDef.capabilities.runtimeTarget}</span>
                   </div>
@@ -876,20 +968,86 @@ export function PlaygroundPage() {
                       className="w-full h-full resize-none bg-[var(--vx-bg)] border border-[var(--vx-border)] rounded-[var(--vx-radius-sm)] p-2 text-[var(--vx-text)] font-mono text-xs"
                     />
                   ) : bottomTab === 'stdout' ? (
-                    <p className="text-[var(--vx-text-muted)] m-0">
-                      {statusMessage} Live stdout streaming activates with Phase 2 execution
-                      adapters.
-                    </p>
+                    execResult ? (
+                      <div className="space-y-3">
+                        {execResult.stdout ? (
+                          <pre className="m-0 whitespace-pre-wrap text-[var(--vx-text)]">
+                            {execResult.stdout}
+                          </pre>
+                        ) : (
+                          <p className="text-[var(--vx-text-subtle)] m-0">
+                            {execResult.status === 'ok'
+                              ? '(Program exited with 0 bytes on stdout)'
+                              : statusMessage}
+                          </p>
+                        )}
+                        {execResult.sqlTables && execResult.sqlTables.length > 0 && (
+                          <div className="space-y-3 pt-2 border-t border-[var(--vx-border)]">
+                            {execResult.sqlTables.map((tbl, idx) => (
+                              <div key={idx} className="overflow-x-auto">
+                                <table className="w-full border-collapse text-left text-xs">
+                                  <caption className="text-left text-[11px] text-[var(--vx-text-subtle)] pb-1">
+                                    {tbl.statement}
+                                  </caption>
+                                  <thead>
+                                    <tr className="border-b border-[var(--vx-border)] bg-[var(--vx-surface-2)]">
+                                      {tbl.columns.map((col) => (
+                                        <th key={col} scope="col" className="px-2.5 py-1.5 font-semibold">
+                                          {col}
+                                        </th>
+                                      ))}
+                                    </tr>
+                                  </thead>
+                                  <tbody>
+                                    {tbl.rows.map((row, rIdx) => (
+                                      <tr key={rIdx} className="border-b border-[var(--vx-border)]/60">
+                                        {row.map((cell, cIdx) => (
+                                          <td key={cIdx} className="px-2.5 py-1">
+                                            {String(cell ?? 'NULL')}
+                                          </td>
+                                        ))}
+                                      </tr>
+                                    ))}
+                                  </tbody>
+                                </table>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    ) : (
+                      <p className="text-[var(--vx-text-muted)] m-0">{statusMessage}</p>
+                    )
                   ) : bottomTab === 'stderr' ? (
-                    <p className="text-[var(--vx-text-subtle)] m-0">No runtime errors reported.</p>
+                    execResult && (execResult.stderr || execResult.compileOutput || execResult.unavailableReason) ? (
+                      <pre className="m-0 whitespace-pre-wrap text-[var(--vx-red)]">
+                        {execResult.compileOutput || execResult.stderr || execResult.unavailableReason}
+                      </pre>
+                    ) : (
+                      <p className="text-[var(--vx-text-subtle)] m-0">No runtime or compilation errors reported.</p>
+                    )
                   ) : (
                     <div className="space-y-1.5 text-[var(--vx-text-muted)]">
                       <div>Active file: {activeFile?.path ?? 'None'}</div>
                       <div>Language: {activeLangDef.name} ({activeLangDef.extension})</div>
                       <div>
                         Capabilities: Syntax={String(activeLangDef.capabilities.syntax)} |
-                        Execute={String(activeLangDef.capabilities.execute)} |
+                        Execute={String(canExecuteActive)} |
                         Trace={activeLangDef.capabilities.traceDepth}
+                      </div>
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span>
+                          Native Sandbox: {sandboxHealth ? sandboxHealth.message : 'Not checked'}
+                        </span>
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          onClick={() => {
+                            void checkSandboxHealth().then(setSandboxHealth);
+                          }}
+                        >
+                          Probe Sandbox
+                        </Button>
                       </div>
                       <div aria-live="polite" className="text-[var(--vx-cyan)]">
                         {statusMessage}
@@ -917,12 +1075,13 @@ export function PlaygroundPage() {
               style={{ width: `${rightWidth}px` }}
               className="shrink-0 border-l border-[var(--vx-border)] bg-[var(--vx-surface-1)] flex flex-col min-h-0"
             >
-              <div className="px-2 border-b border-[var(--vx-border)] grid grid-cols-4">
+              <div className="px-1 border-b border-[var(--vx-border)] grid grid-cols-5">
                 {(
                   [
-                    ['inspector', 'Variables', Layers],
+                    ['inspector', 'Vars', Layers],
                     ['stack', 'Stack', Code2Icon],
                     ['visualizer', 'Visual', Eye],
+                    ['preview', 'Preview', Play],
                     ['ai', 'AI', Bot],
                   ] as const
                 ).map(([id, label, Icon]) => (
@@ -931,19 +1090,53 @@ export function PlaygroundPage() {
                     type="button"
                     onClick={() => setRightTab(id)}
                     className={cn(
-                      'inline-flex items-center justify-center gap-1 px-1.5 py-2 text-xs font-medium bg-transparent border-0 border-b-2 cursor-pointer',
+                      'inline-flex items-center justify-center gap-1 px-1 py-2 text-[11px] font-medium bg-transparent border-0 border-b-2 cursor-pointer',
                       rightTab === id
                         ? 'border-[var(--vx-cyan)] text-[var(--vx-text)]'
                         : 'border-transparent text-[var(--vx-text-muted)] hover:text-[var(--vx-text)]'
                     )}
                   >
-                    <Icon className="w-3.5 h-3.5" aria-hidden="true" />
+                    <Icon className="w-3 h-3 shrink-0" aria-hidden="true" />
                     <span>{label}</span>
                   </button>
                 ))}
               </div>
 
               <div className="flex-1 p-4 overflow-y-auto text-xs space-y-3">
+                {rightTab === 'preview' && (
+                  <div className="h-full flex flex-col gap-2">
+                    <div className="flex items-center justify-between">
+                      <Badge tone="cyan">Sandboxed HTML/CSS</Badge>
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        onClick={() => {
+                          const files = workspace.nodes
+                            .filter((n) => n.kind === 'file')
+                            .map((n) => ({ path: n.path, content: n.content ?? '' }));
+                          setHtmlPreviewDoc(
+                            buildSandboxedHtmlPreview(files, activeFile?.path ?? 'index.html')
+                          );
+                        }}
+                      >
+                        Refresh
+                      </Button>
+                    </div>
+                    {htmlPreviewDoc ? (
+                      <iframe
+                        title="Sandboxed HTML and CSS preview"
+                        sandbox="allow-scripts"
+                        srcDoc={htmlPreviewDoc}
+                        className="w-full flex-1 min-h-64 rounded-[var(--vx-radius-sm)] border border-[var(--vx-border)] bg-white"
+                      />
+                    ) : (
+                      <p className="text-[var(--vx-text-muted)] m-0">
+                        Open an <code>.html</code> or <code>.css</code> file and click{' '}
+                        <strong>Live Preview</strong> to render inside an isolated sandboxed iframe.
+                      </p>
+                    )}
+                  </div>
+                )}
                 {rightTab === 'inspector' && (
                   <div className="space-y-2">
                     <Badge tone="cyan">Variable Inspector</Badge>
